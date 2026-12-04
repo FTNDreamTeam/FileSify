@@ -29,7 +29,7 @@ var File_gateway_proto protoreflect.FileDescriptor
 const file_gateway_proto_rawDesc = "" +
 	"\n" +
 	"\rgateway.proto\x12\n" +
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\x9c\x12\n" +
+	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\x91\x13\n" +
 	"\x0eGatewayService\x12u\n" +
 	"\fRegisterUser\x12$.user_service.v1.RegisterUserRequest\x1a%.user_service.v1.RegisterUserResponse\"\x18\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/register\x12i\n" +
 	"\tLoginUser\x12!.user_service.v1.LoginUserRequest\x1a\".user_service.v1.LoginUserResponse\"\x15\x82\xd3\xe4\x93\x02\x0f:\x01*\"\n" +
@@ -51,7 +51,8 @@ const file_gateway_proto_rawDesc = "" +
 	"\tListUsers\x12!.user_service.v1.ListUsersRequest\x1a\".user_service.v1.ListUsersResponse\"\x12\x82\xd3\xe4\x93\x02\f\x12\n" +
 	"/api/users\x12\x9c\x01\n" +
 	"\x14RequestResetPassword\x12,.user_service.v1.RequestResetPasswordRequest\x1a-.user_service.v1.RequestResetPasswordResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/api/auth/forgotten-password\x12\xa0\x01\n" +
-	"\x13VerifyResetPassword\x12+.user_service.v1.VerifyResetPasswordRequest\x1a,.user_service.v1.VerifyResetPasswordResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/api/auth/forgotten-password/verifyB\rZ\vgen/gatewayb\x06proto3"
+	"\x13VerifyResetPassword\x12+.user_service.v1.VerifyResetPasswordRequest\x1a,.user_service.v1.VerifyResetPasswordResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/api/auth/forgotten-password/verify\x12s\n" +
+	"\x0fGetFileMetadata\x12\".storage.v1.GetFileMetadataRequest\x1a\x18.storage.v1.FileMetaData\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/api/storage/file/metadataB\rZ\vgen/gatewayb\x06proto3"
 
 var file_gateway_proto_goTypes = []any{
 	(*user_service_gen.RegisterUserRequest)(nil),               // 0: user_service.v1.RegisterUserRequest
@@ -72,23 +73,25 @@ var file_gateway_proto_goTypes = []any{
 	(*user_service_gen.ListUsersRequest)(nil),                  // 15: user_service.v1.ListUsersRequest
 	(*user_service_gen.RequestResetPasswordRequest)(nil),       // 16: user_service.v1.RequestResetPasswordRequest
 	(*user_service_gen.VerifyResetPasswordRequest)(nil),        // 17: user_service.v1.VerifyResetPasswordRequest
-	(*user_service_gen.RegisterUserResponse)(nil),              // 18: user_service.v1.RegisterUserResponse
-	(*user_service_gen.LoginUserResponse)(nil),                 // 19: user_service.v1.LoginUserResponse
-	(*user_service_gen.VerifyAccountResponse)(nil),             // 20: user_service.v1.VerifyAccountResponse
-	(*user_service_gen.RequestMagicLinkResponse)(nil),          // 21: user_service.v1.RequestMagicLinkResponse
-	(*user_service_gen.ChangePasswordResponse)(nil),            // 22: user_service.v1.ChangePasswordResponse
-	(*user_service_gen.Verify2FAResponse)(nil),                 // 23: user_service.v1.Verify2FAResponse
-	(*data_storage_service_gen.CreateFolderResponse)(nil),      // 24: storage.v1.CreateFolderResponse
-	(*data_storage_service_gen.ListFilesResponse)(nil),         // 25: storage.v1.ListFilesResponse
-	(*data_storage_service_gen.RenameFolderResponse)(nil),      // 26: storage.v1.RenameFolderResponse
-	(*data_storage_service_gen.RenameFileResponse)(nil),        // 27: storage.v1.RenameFileResponse
-	(*notification_service_gen.ListNotificationsResponse)(nil), // 28: notification.v1.ListNotificationsResponse
-	(*user_service_gen.ListExpansionReqResponse)(nil),          // 29: user_service.v1.ListExpansionReqResponse
-	(*user_service_gen.CreateExpansionReqResponse)(nil),        // 30: user_service.v1.CreateExpansionReqResponse
-	(*user_service_gen.HandleExpansionReqResponse)(nil),        // 31: user_service.v1.HandleExpansionReqResponse
-	(*user_service_gen.ListUsersResponse)(nil),                 // 32: user_service.v1.ListUsersResponse
-	(*user_service_gen.RequestResetPasswordResponse)(nil),      // 33: user_service.v1.RequestResetPasswordResponse
-	(*user_service_gen.VerifyResetPasswordResponse)(nil),       // 34: user_service.v1.VerifyResetPasswordResponse
+	(*data_storage_service_gen.GetFileMetadataRequest)(nil),    // 18: storage.v1.GetFileMetadataRequest
+	(*user_service_gen.RegisterUserResponse)(nil),              // 19: user_service.v1.RegisterUserResponse
+	(*user_service_gen.LoginUserResponse)(nil),                 // 20: user_service.v1.LoginUserResponse
+	(*user_service_gen.VerifyAccountResponse)(nil),             // 21: user_service.v1.VerifyAccountResponse
+	(*user_service_gen.RequestMagicLinkResponse)(nil),          // 22: user_service.v1.RequestMagicLinkResponse
+	(*user_service_gen.ChangePasswordResponse)(nil),            // 23: user_service.v1.ChangePasswordResponse
+	(*user_service_gen.Verify2FAResponse)(nil),                 // 24: user_service.v1.Verify2FAResponse
+	(*data_storage_service_gen.CreateFolderResponse)(nil),      // 25: storage.v1.CreateFolderResponse
+	(*data_storage_service_gen.ListFilesResponse)(nil),         // 26: storage.v1.ListFilesResponse
+	(*data_storage_service_gen.RenameFolderResponse)(nil),      // 27: storage.v1.RenameFolderResponse
+	(*data_storage_service_gen.RenameFileResponse)(nil),        // 28: storage.v1.RenameFileResponse
+	(*notification_service_gen.ListNotificationsResponse)(nil), // 29: notification.v1.ListNotificationsResponse
+	(*user_service_gen.ListExpansionReqResponse)(nil),          // 30: user_service.v1.ListExpansionReqResponse
+	(*user_service_gen.CreateExpansionReqResponse)(nil),        // 31: user_service.v1.CreateExpansionReqResponse
+	(*user_service_gen.HandleExpansionReqResponse)(nil),        // 32: user_service.v1.HandleExpansionReqResponse
+	(*user_service_gen.ListUsersResponse)(nil),                 // 33: user_service.v1.ListUsersResponse
+	(*user_service_gen.RequestResetPasswordResponse)(nil),      // 34: user_service.v1.RequestResetPasswordResponse
+	(*user_service_gen.VerifyResetPasswordResponse)(nil),       // 35: user_service.v1.VerifyResetPasswordResponse
+	(*data_storage_service_gen.FileMetaData)(nil),              // 36: storage.v1.FileMetaData
 }
 var file_gateway_proto_depIdxs = []int32{
 	0,  // 0: gateway.v1.GatewayService.RegisterUser:input_type -> user_service.v1.RegisterUserRequest
@@ -109,26 +112,28 @@ var file_gateway_proto_depIdxs = []int32{
 	15, // 15: gateway.v1.GatewayService.ListUsers:input_type -> user_service.v1.ListUsersRequest
 	16, // 16: gateway.v1.GatewayService.RequestResetPassword:input_type -> user_service.v1.RequestResetPasswordRequest
 	17, // 17: gateway.v1.GatewayService.VerifyResetPassword:input_type -> user_service.v1.VerifyResetPasswordRequest
-	18, // 18: gateway.v1.GatewayService.RegisterUser:output_type -> user_service.v1.RegisterUserResponse
-	19, // 19: gateway.v1.GatewayService.LoginUser:output_type -> user_service.v1.LoginUserResponse
-	20, // 20: gateway.v1.GatewayService.VerifyAccount:output_type -> user_service.v1.VerifyAccountResponse
-	21, // 21: gateway.v1.GatewayService.RequestMagicLink:output_type -> user_service.v1.RequestMagicLinkResponse
-	19, // 22: gateway.v1.GatewayService.VerifyMagicLink:output_type -> user_service.v1.LoginUserResponse
-	22, // 23: gateway.v1.GatewayService.ChangePassword:output_type -> user_service.v1.ChangePasswordResponse
-	23, // 24: gateway.v1.GatewayService.Verify2FA:output_type -> user_service.v1.Verify2FAResponse
-	24, // 25: gateway.v1.GatewayService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
-	25, // 26: gateway.v1.GatewayService.ListFiles:output_type -> storage.v1.ListFilesResponse
-	26, // 27: gateway.v1.GatewayService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
-	27, // 28: gateway.v1.GatewayService.RenameFile:output_type -> storage.v1.RenameFileResponse
-	28, // 29: gateway.v1.GatewayService.ListNotifications:output_type -> notification.v1.ListNotificationsResponse
-	29, // 30: gateway.v1.GatewayService.ListExpansionReq:output_type -> user_service.v1.ListExpansionReqResponse
-	30, // 31: gateway.v1.GatewayService.CreateExpansionReq:output_type -> user_service.v1.CreateExpansionReqResponse
-	31, // 32: gateway.v1.GatewayService.HandleExpansionReq:output_type -> user_service.v1.HandleExpansionReqResponse
-	32, // 33: gateway.v1.GatewayService.ListUsers:output_type -> user_service.v1.ListUsersResponse
-	33, // 34: gateway.v1.GatewayService.RequestResetPassword:output_type -> user_service.v1.RequestResetPasswordResponse
-	34, // 35: gateway.v1.GatewayService.VerifyResetPassword:output_type -> user_service.v1.VerifyResetPasswordResponse
-	18, // [18:36] is the sub-list for method output_type
-	0,  // [0:18] is the sub-list for method input_type
+	18, // 18: gateway.v1.GatewayService.GetFileMetadata:input_type -> storage.v1.GetFileMetadataRequest
+	19, // 19: gateway.v1.GatewayService.RegisterUser:output_type -> user_service.v1.RegisterUserResponse
+	20, // 20: gateway.v1.GatewayService.LoginUser:output_type -> user_service.v1.LoginUserResponse
+	21, // 21: gateway.v1.GatewayService.VerifyAccount:output_type -> user_service.v1.VerifyAccountResponse
+	22, // 22: gateway.v1.GatewayService.RequestMagicLink:output_type -> user_service.v1.RequestMagicLinkResponse
+	20, // 23: gateway.v1.GatewayService.VerifyMagicLink:output_type -> user_service.v1.LoginUserResponse
+	23, // 24: gateway.v1.GatewayService.ChangePassword:output_type -> user_service.v1.ChangePasswordResponse
+	24, // 25: gateway.v1.GatewayService.Verify2FA:output_type -> user_service.v1.Verify2FAResponse
+	25, // 26: gateway.v1.GatewayService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
+	26, // 27: gateway.v1.GatewayService.ListFiles:output_type -> storage.v1.ListFilesResponse
+	27, // 28: gateway.v1.GatewayService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
+	28, // 29: gateway.v1.GatewayService.RenameFile:output_type -> storage.v1.RenameFileResponse
+	29, // 30: gateway.v1.GatewayService.ListNotifications:output_type -> notification.v1.ListNotificationsResponse
+	30, // 31: gateway.v1.GatewayService.ListExpansionReq:output_type -> user_service.v1.ListExpansionReqResponse
+	31, // 32: gateway.v1.GatewayService.CreateExpansionReq:output_type -> user_service.v1.CreateExpansionReqResponse
+	32, // 33: gateway.v1.GatewayService.HandleExpansionReq:output_type -> user_service.v1.HandleExpansionReqResponse
+	33, // 34: gateway.v1.GatewayService.ListUsers:output_type -> user_service.v1.ListUsersResponse
+	34, // 35: gateway.v1.GatewayService.RequestResetPassword:output_type -> user_service.v1.RequestResetPasswordResponse
+	35, // 36: gateway.v1.GatewayService.VerifyResetPassword:output_type -> user_service.v1.VerifyResetPasswordResponse
+	36, // 37: gateway.v1.GatewayService.GetFileMetadata:output_type -> storage.v1.FileMetaData
+	19, // [19:38] is the sub-list for method output_type
+	0,  // [0:19] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name

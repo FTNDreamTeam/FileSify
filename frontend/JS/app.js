@@ -131,6 +131,25 @@
         });
     }
 
+    // ---------- File info dialog wiring ----------
+    (function initFileInfoDialog() {
+        const dialog = document.getElementById('fileInfoDialog');
+        if (!dialog) return;
+        wireDialogClose(dialog);
+    })();
+
+    // ---------- File preview dialog wiring ----------
+    (function initFilePreviewDialog() {
+        const dialog = document.getElementById('filePreviewDialog');
+        if (!dialog) return;
+        wireDialogClose(dialog);
+        // Clear content on close so streaming image loads are cancelled
+        dialog.addEventListener('close', () => {
+            const contentEl = document.getElementById('filePreviewContent');
+            if (contentEl) contentEl.innerHTML = '';
+        });
+    })();
+
     // ---------- Login ----------
     (function initLogin() {
         // Login form definition
@@ -1391,6 +1410,176 @@
             return (bytes / 1024 ** 3).toFixed(2) + ' GB';
         }
 
+        // Format upload date from FileMetaData (timeCreatedAt | dateCreatedAt)
+        function formatDateTime(meta) {
+            if (meta.timeCreatedAt) {
+                try { return new Date(meta.timeCreatedAt).toLocaleString(); } catch { /* fall through */ }
+            }
+            if (meta.dateCreatedAt) {
+                const d = meta.dateCreatedAt;
+                return `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+            }
+            return '—';
+        }
+        // Preview dialog: render text or image
+        let previewRequestId = 0;
+
+        function previewFile(file) {
+            const dialog    = document.getElementById('filePreviewDialog');
+            if (!dialog) return;
+
+            const titleEl   = document.getElementById('filePreviewTitle');
+            const alertEl   = document.getElementById('filePreviewAlert');
+            const loadingEl = document.getElementById('filePreviewLoading');
+            const contentEl = document.getElementById('filePreviewContent');
+
+            // Bump request id — any older in-flight response is discarded
+            previewRequestId++;
+            const myRequestId = previewRequestId;
+
+            // Reset
+            titleEl.textContent = file.name || 'Preview';
+            alertEl.classList.add('d-none');
+            contentEl.classList.add('d-none');
+            contentEl.innerHTML = '';
+            loadingEl.classList.remove('d-none');
+
+            dialog.showModal();
+
+            const token = localStorage.getItem('token');
+            if (!token) {
+                loadingEl.classList.add('d-none');
+                alertEl.textContent = 'Your session has expired. Please sign in again.';
+                alertEl.className = 'alert alert-danger mb-3';
+                alertEl.classList.remove('d-none');
+                return;
+            }
+
+            // Determine extension → image vs text
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'ico'];
+            const textExts  = ['txt', 'csv', 'md', 'json', 'xml', 'rtf', 'log', 'yaml', 'yml', 'html', 'css', 'js', 'ts'];
+
+            const qs = new URLSearchParams();
+            qs.set('path', file.path);
+            qs.set('token', token);
+            qs.set('preview', 'true');
+            const url = '/api/storage/file/download?' + qs.toString();
+
+            function showError(msg) {
+                if (myRequestId !== previewRequestId) return;
+                loadingEl.classList.add('d-none');
+                alertEl.textContent = msg;
+                alertEl.className = 'alert alert-danger mb-3';
+                alertEl.classList.remove('d-none');
+            }
+
+            if (imageExts.includes(ext)) {
+                // Images: <img src> streams directly via the browser — no JS blob
+                const img = document.createElement('img');
+                img.alt = file.name;
+                img.style.maxWidth  = '100%';
+                img.style.height    = 'auto';
+                img.style.display   = 'block';
+                img.style.margin    = '0 auto';
+                img.onload = () => {
+                    if (myRequestId !== previewRequestId) return;
+                    loadingEl.classList.add('d-none');
+                    contentEl.classList.remove('d-none');
+                };
+                img.onerror = () => showError('Failed to load image preview.');
+                img.src = url;
+                contentEl.appendChild(img);
+
+            } else if (textExts.includes(ext)) {
+                // Text: fetch → <pre>textContent</pre>
+                fetch(url)
+                    .then(async (res) => {
+                        if (!res.ok) {
+                            if (res.status === 415) {
+                                throw new Error('Preview not available for this file type.');
+                            }
+                            throw new Error(`Preview failed (HTTP ${res.status}).`);
+                        }
+                        // Cap at 5 MB to avoid huge DOM
+                        const length = parseInt(res.headers.get('Content-Length') || '0', 10);
+                        if (length > 5 * 1024 * 1024) {
+                            throw new Error('File is too large to preview (max 5 MB). Download to view.');
+                        }
+                        return res.text();
+                    })
+                    .then(text => {
+                        if (myRequestId !== previewRequestId) return;
+                        const pre = document.createElement('pre');
+                        pre.textContent = text;      // textContent — safe from XSS
+                        pre.style.background   = '#f8fafc';
+                        pre.style.padding      = '1rem';
+                        pre.style.borderRadius = '8px';
+                        pre.style.fontSize     = '.85rem';
+                        pre.style.whiteSpace   = 'pre-wrap';
+                        pre.style.wordBreak    = 'break-word';
+                        pre.style.margin       = '0';
+                        contentEl.appendChild(pre);
+                        loadingEl.classList.add('d-none');
+                        contentEl.classList.remove('d-none');
+                    })
+                    .catch(err => showError(err.message || 'Preview failed.'));
+
+            } else {
+                loadingEl.classList.add('d-none');
+                alertEl.textContent = 'Preview is available only for text files and images. Use the download button to save this file.';
+                alertEl.className = 'alert alert-warning mb-3';
+                alertEl.classList.remove('d-none');
+            }
+        }
+
+        // Info dialog: fetch metadata and populate
+        function showFileInfo(file) {
+            const dialog    = document.getElementById('fileInfoDialog');
+            if (!dialog) return;
+
+            const loadingEl = document.getElementById('fileInfoLoading');
+            const contentEl = document.getElementById('fileInfoContent');
+            const alertEl   = document.getElementById('fileInfoAlert');
+
+            // Reset state
+            alertEl.classList.add('d-none');
+            contentEl.classList.add('d-none');
+            loadingEl.classList.remove('d-none');
+
+            dialog.showModal();
+
+            const token = localStorage.getItem('token');
+            const qs = new URLSearchParams();
+            qs.set('path', file.path);
+            qs.set('token', token);
+
+            fetch('/api/storage/file/metadata?' + qs.toString())
+                .then(async (res) => {
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        throw new Error(data.message || `HTTP ${res.status}`);
+                    }
+                    document.getElementById('fiName').textContent     = data.name || '—';
+                    // protojson serializes int64 as string — parseInt handles both
+                    document.getElementById('fiSize').textContent     = formatSize(parseInt(data.size, 10) || 0);
+                    document.getElementById('fiType').textContent     = data.mimeType || '—';
+                    document.getElementById('fiUploaded').textContent = formatDateTime(data);
+                    document.getElementById('fiOwner').textContent    = data.userId || '—';
+                    document.getElementById('fiId').textContent       = data.id || '—';
+                    document.getElementById('fiPath').textContent     = data.path || '—';
+
+                    loadingEl.classList.add('d-none');
+                    contentEl.classList.remove('d-none');
+                })
+                .catch(err => {
+                    loadingEl.classList.add('d-none');
+                    alertEl.textContent = err.message || 'Failed to load file information';
+                    alertEl.className = 'alert alert-danger mb-3';
+                    alertEl.classList.remove('d-none');
+                });
+        }
+
         // Single row
         function row(file) {
             const icon = file.isDirectory ? 'bi-folder-fill' : 'bi-file-earmark-fill';
@@ -1409,25 +1598,35 @@
         <td class="d-none d-md-table-cell text-soft">${formatSize(file.size)}</td>
         <td class="d-none d-md-table-cell text-soft">—</td>
         <td class="d-none d-sm-table-cell"></td>
-        <td class="file-actions">
-            <button type="button" class="btn-icon" aria-label="More options">
-                <i class="bi bi-three-dots"></i>
-            </button>
-        </td>`;
+        <td class="file-actions"></td>`;
 
-            // Folder row - click navigates into folder
-            if (file.isDirectory) {
-                tr.style.cursor = 'pointer';
-                tr.addEventListener('click', (e) => {
-                    if (e.target.closest('button')) return;
+            // Row click: folders navigate in; files preview (preview wired next step)
+            tr.style.cursor = 'pointer';
+            tr.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                if (file.isDirectory) {
                     load(file.path);
-                });
-            }
+                } else {
+                    previewFile(file);
+                }
+            });
 
-            // File-actions cell — download (files only) + kebab
             const actionsCell = tr.querySelector('.file-actions');
 
-            // Files get a download icon before the kebab
+            // [i] Info button — files and folders
+            const infoBtn = document.createElement('button');
+            infoBtn.type = 'button';
+            infoBtn.className = 'btn-icon';
+            infoBtn.setAttribute('aria-label', 'Information');
+            infoBtn.title = 'Info';
+            infoBtn.innerHTML = '<i class="bi bi-info-circle"></i>';
+            infoBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showFileInfo(file);
+            });
+            actionsCell.appendChild(infoBtn);
+
+            // [⬇] Download button — files only
             if (!file.isDirectory) {
                 const downloadBtn = document.createElement('button');
                 downloadBtn.type = 'button';
@@ -1439,21 +1638,25 @@
                     e.stopPropagation();
                     downloadFile(file.path);
                 });
-                actionsCell.insertBefore(downloadBtn, actionsCell.firstChild);
+                actionsCell.appendChild(downloadBtn);
             }
 
-            // Kebab — rename dialog (folders: rename folder, files: rename file)
-            const menuBtn = actionsCell.querySelector('.btn-icon:last-child');
-            if (menuBtn) {
-                menuBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (file.isDirectory) {
-                        if (window.openRenameFolderDialog) window.openRenameFolderDialog(file);
-                    } else {
-                        if (window.openRenameFileDialog) window.openRenameFileDialog(file);
-                    }
-                });
-            }
+            // [✏] Edit button — rename (replaces old kebab)
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn-icon';
+            editBtn.setAttribute('aria-label', 'Rename');
+            editBtn.title = 'Rename';
+            editBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+            editBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (file.isDirectory) {
+                    if (window.openRenameFolderDialog) window.openRenameFolderDialog(file);
+                } else {
+                    if (window.openRenameFileDialog) window.openRenameFileDialog(file);
+                }
+            });
+            actionsCell.appendChild(editBtn);
 
             return tr;
         }

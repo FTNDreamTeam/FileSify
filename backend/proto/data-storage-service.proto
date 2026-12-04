@@ -14,6 +14,7 @@ service StorageService {
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
   rpc RenameFile(RenameFileRequest) returns (RenameFileResponse);
   rpc DownloadFile(DownloadFileRequest) returns (stream DownloadFileResponse);
+  rpc GetFileMetadata(GetFileMetadataRequest) returns (FileMetaData);
 }
 
 message CreateFolderRequest {
@@ -98,4 +99,9 @@ message DownloadFileResponse {
     FileMetaData metadata = 1;
     bytes chunk = 2;
   }
+}
+
+message GetFileMetadataRequest {
+  string path = 1;
+  string token = 2;
 }

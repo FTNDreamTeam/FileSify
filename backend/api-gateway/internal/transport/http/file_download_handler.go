@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -36,10 +37,17 @@ func (h *FileDownloadHandler) handleDownload(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	preview := r.URL.Query().Get("preview") == "true"
+
 	if err := h.downloadService.Download(r.Context(), w, service.DownloadInput{
-		Token: token,
-		Path:  path,
+		Token:   token,
+		Path:    path,
+		Preview: preview,
 	}); err != nil {
+		if errors.Is(err, service.ErrPreviewNotSupported) {
+			http.Error(w, "Preview not available for this file type", http.StatusUnsupportedMediaType)
+			return
+		}
 		http.Error(w, "Download failed", http.StatusBadGateway)
 	}
 }

@@ -123,4 +123,10 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc GetFileMetadata(storage.v1.GetFileMetadataRequest) returns (storage.v1.FileMetaData) {
+    option (google.api.http) = {
+      get: "/api/storage/file/metadata"
+    };
+  }
 }

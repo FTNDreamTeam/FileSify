@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,8 @@ import (
 
 	storagepb "gen/data-storage-service-gen"
 )
+
+var ErrPreviewNotSupported = errors.New("preview not supported for this file type")
 
 type FileDownloadService struct {
 	storageClient storagepb.StorageServiceClient
@@ -20,8 +23,9 @@ func NewFileDownloadService(storageClient storagepb.StorageServiceClient) *FileD
 }
 
 type DownloadInput struct {
-	Token string
-	Path  string
+	Token   string
+	Path    string
+	Preview bool
 }
 
 func (s *FileDownloadService) Download(ctx context.Context, w http.ResponseWriter, input DownloadInput) error {
@@ -42,6 +46,15 @@ func (s *FileDownloadService) Download(ctx context.Context, w http.ResponseWrite
 		return fmt.Errorf("%w: storage sent no metadata", ErrUpstreamFailed)
 	}
 
+	// Preview: validate MIME whitelist BEFORE any headers go out
+	disposition := "attachment"
+	if input.Preview {
+		if !isPreviewableMime(meta.MimeType) {
+			return ErrPreviewNotSupported
+		}
+		disposition = "inline"
+	}
+
 	if meta.MimeType != "" {
 		w.Header().Set("Content-Type", meta.MimeType)
 	} else {
@@ -51,7 +64,7 @@ func (s *FileDownloadService) Download(ctx context.Context, w http.ResponseWrite
 		w.Header().Set("Content-Length", strconv.FormatInt(meta.Size, 10))
 	}
 	w.Header().Set("Content-Disposition",
-		fmt.Sprintf(`attachment; filename="%s"`, sanitizeFilename(meta.Name)))
+		fmt.Sprintf(`%s; filename="%s"`, disposition, sanitizeFilename(meta.Name)))
 
 	for {
 		msg, recvErr := stream.Recv()
@@ -67,6 +80,16 @@ func (s *FileDownloadService) Download(ctx context.Context, w http.ResponseWrite
 			}
 		}
 	}
+}
+
+func isPreviewableMime(m string) bool {
+	if strings.HasPrefix(m, "text/") {
+		return true
+	}
+	if strings.HasPrefix(m, "image/") && m != "image/svg+xml" {
+		return true
+	}
+	return false
 }
 
 func sanitizeFilename(name string) string {

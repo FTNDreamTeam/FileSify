@@ -25,4 +25,7 @@ type ObjectStore interface {
 
 	//CopyObject copies an object from the source bucket and object name to the destination bucket and object name.
 	CopyObject(ctx context.Context, destBucket, destObject, srcBucket, srcObject string) error
+
+	//Stat returns the metadata of an object in the specified bucket with the given name, without downloading its body.
+	Stat(ctx context.Context, bucket, object string) (minio.ObjectInfo, error)
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"mime"
 	"path"
 	"strings"
 	"time"
@@ -476,4 +477,109 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 
 	return &pb.RenameFileResponse{}, nil
 
+}
+
+func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.StorageService_DownloadFileServer) error {
+	// Validate token
+	valResp, err := s.UserClient.ValidateToken(stream.Context(), &userpb.ValidateTokenRequest{
+		Token: req.GetToken(),
+	})
+	if err != nil || valResp.GetUserId() == "" {
+		log.Printf("download: invalid token: %v", err)
+		return status.Error(codes.Unauthenticated, "invalid or expired token")
+	}
+
+	userID := valResp.GetUserId()
+	ownerID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		return status.Error(codes.Unauthenticated, "invalid user id in token")
+	}
+
+	relPath := strings.TrimPrefix(req.GetPath(), "/")
+	if relPath == "" {
+		return status.Error(codes.InvalidArgument, "path is required")
+	}
+
+	// Build Silo key
+	siloKey := userID + "/" + relPath
+	if strings.HasPrefix(relPath, userID+"/") {
+		siloKey = relPath
+	}
+
+	// Ownership check
+	var meta db.FileMeta
+	err = s.FileMeta.FindOne(stream.Context(), bson.M{
+		"path":  siloKey,
+		"owner": ownerID,
+	}).Decode(&meta)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			log.Printf("download: not found or not owned path=%q user=%q", siloKey, userID)
+			return status.Error(codes.NotFound, "file not found")
+		}
+		log.Printf("download: metadata lookup failed: %v", err)
+		return status.Error(codes.Internal, "metadata lookup failed")
+	}
+
+	// Stat Silo
+	info, err := s.Store.Stat(stream.Context(), "filesify", siloKey)
+	if err != nil {
+		log.Printf("download: stat failed key=%q: %v", siloKey, err)
+		return status.Error(codes.NotFound, "file not found in storage")
+	}
+
+	mimeType := info.ContentType
+	if mimeType == "" {
+		mimeType = mime.TypeByExtension(path.Ext(siloKey))
+	}
+	if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+
+	// Send metadata
+	if err := stream.Send(&pb.DownloadFileResponse{
+		Data: &pb.DownloadFileResponse_Metadata{
+			Metadata: &pb.FileMetaData{
+				Name:     path.Base(siloKey),
+				Path:     siloKey,
+				UserId:   userID,
+				Size:     info.Size,
+				MimeType: mimeType,
+			},
+		},
+	}); err != nil {
+		log.Printf("download: failed to send metadata: %v", err)
+		return status.Error(codes.Internal, "failed to send metadata")
+	}
+
+	// Open and stream
+	obj, err := s.Store.Get(stream.Context(), "filesify", siloKey)
+	if err != nil {
+		log.Printf("download: get failed key=%q: %v", siloKey, err)
+		return status.Error(codes.Internal, "storage read failed")
+	}
+	defer obj.Close()
+
+	buf := make([]byte, 32*1024)
+	for {
+		n, readErr := obj.Read(buf)
+		if n > 0 {
+			if sendErr := stream.Send(&pb.DownloadFileResponse{
+				Data: &pb.DownloadFileResponse_Chunk{Chunk: buf[:n]},
+			}); sendErr != nil {
+				log.Printf("download: send failed: %v", sendErr)
+				return status.Error(codes.Internal, "stream failed")
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			log.Printf("download: read error: %v", readErr)
+			return status.Error(codes.Internal, "file read failed")
+		}
+	}
+
+	log.Printf("download: success key=%q user=%q size=%d", siloKey, userID, info.Size)
+	return nil
 }

@@ -13,6 +13,7 @@ service StorageService {
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
   rpc RenameFile(RenameFileRequest) returns (RenameFileResponse);
+  rpc DownloadFile(DownloadFileRequest) returns (stream DownloadFileResponse);
 }
 
 message CreateFolderRequest {
@@ -30,6 +31,7 @@ message FileMetaData {
   google.protobuf.Timestamp time_created_at = 5;
   string user_id = 6;
   string checksum = 7;
+  int64 size = 8;
 }
 
 message UploadFileRequest {
@@ -85,3 +87,15 @@ message RenameFileRequest {
 }
 
 message RenameFileResponse {}
+
+message DownloadFileRequest {
+  string path = 1;
+  optional string token = 2;
+}
+
+message DownloadFileResponse {
+  oneof data {
+    FileMetaData metadata = 1;
+    bytes chunk = 2;
+  }
+}

@@ -82,3 +82,7 @@ func (s *SiloStore) CopyObject(ctx context.Context, destBucket, destObject, srcB
 	}
 	return nil
 }
+
+func (s *SiloStore) Stat(ctx context.Context, bucket, object string) (minio.ObjectInfo, error) {
+	return s.client.StatObject(ctx, bucket, object, minio.StatObjectOptions{})
+}

@@ -104,6 +104,20 @@
         };
     }
 
+    // ---------- File download ----------
+    function downloadFile(path) {
+        const token = localStorage.getItem('token');
+        if (!token) { window.location.replace('login.html'); return; }
+
+        const qs = new URLSearchParams();
+        qs.set('path', path);
+        qs.set('token', token);
+
+        // Response has Content-Disposition: attachment, so the browser
+        // treats this as a download and stays on the current page.
+        window.location.href = '/api/storage/file/download?' + qs.toString();
+    }
+
     // ---------- Dialog wiring ----------
     function wireDialogClose(dialog) {
         dialog.querySelectorAll('[data-dialog-close]').forEach(btn => {
@@ -1410,8 +1424,26 @@
                 });
             }
 
-            // Kebab menu opens the rename dialog (folders only)
-            const menuBtn = tr.querySelector('.file-actions .btn-icon');
+            // File-actions cell — download (files only) + kebab
+            const actionsCell = tr.querySelector('.file-actions');
+
+            // Files get a download icon before the kebab
+            if (!file.isDirectory) {
+                const downloadBtn = document.createElement('button');
+                downloadBtn.type = 'button';
+                downloadBtn.className = 'btn-icon';
+                downloadBtn.setAttribute('aria-label', 'Download ' + file.name);
+                downloadBtn.title = 'Download';
+                downloadBtn.innerHTML = '<i class="bi bi-download"></i>';
+                downloadBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    downloadFile(file.path);
+                });
+                actionsCell.insertBefore(downloadBtn, actionsCell.firstChild);
+            }
+
+            // Kebab — rename dialog (folders: rename folder, files: rename file)
+            const menuBtn = actionsCell.querySelector('.btn-icon:last-child');
             if (menuBtn) {
                 menuBtn.addEventListener('click', (e) => {
                     e.stopPropagation();

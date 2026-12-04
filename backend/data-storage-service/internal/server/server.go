@@ -25,6 +25,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type StorageServer struct {
@@ -582,4 +583,73 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 
 	log.Printf("download: success key=%q user=%q size=%d", siloKey, userID, info.Size)
 	return nil
+}
+
+func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMetadataRequest) (*pb.FileMetaData, error) {
+	// Validate token
+	valResp, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{
+		Token: req.GetToken(),
+	})
+	if err != nil || valResp.GetUserId() == "" {
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
+	}
+
+	userID := valResp.GetUserId()
+	ownerID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid user id in token")
+	}
+
+	relPath := strings.TrimPrefix(req.GetPath(), "/")
+	if relPath == "" {
+		return nil, status.Error(codes.InvalidArgument, "path is required")
+	}
+
+	siloKey := userID + "/" + relPath
+	if strings.HasPrefix(relPath, userID+"/") {
+		siloKey = relPath
+	}
+
+	// Look up
+	var meta db.FileMeta
+	err = s.FileMeta.FindOne(ctx, bson.M{
+		"path":  siloKey,
+		"owner": ownerID,
+	}).Decode(&meta)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return nil, status.Error(codes.NotFound, "file not found")
+		}
+		log.Printf("metadata: DB lookup failed: %v", err)
+		return nil, status.Error(codes.Internal, "metadata lookup failed")
+	}
+
+	// Stat Silo for accurate size + content type
+	info, err := s.Store.Stat(ctx, "filesify", siloKey)
+	if err != nil {
+		// Silo missing but DB says it exists — log, fall back to DB size
+		log.Printf("metadata: Silo stat failed key=%q: %v", siloKey, err)
+		info.Size = int64(meta.Size)
+		info.ContentType = ""
+	}
+
+	mimeType := info.ContentType
+	if mimeType == "" {
+		mimeType = mime.TypeByExtension(path.Ext(siloKey))
+	}
+	if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+
+	// Build response
+	return &pb.FileMetaData{
+		Id:            meta.ID.Hex(),
+		Name:          meta.Name,
+		MimeType:      mimeType,
+		Path:          meta.Path,
+		UserId:        meta.Owner.Hex(),
+		Size:          info.Size,
+		DateCreatedAt: &meta.Date,
+		TimeCreatedAt: timestamppb.New(time.Unix(int64(meta.Time.T), 0)),
+	}, nil
 }

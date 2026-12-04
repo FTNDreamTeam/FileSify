@@ -102,6 +102,10 @@ func (s *server) ListUsers(ctx context.Context, request *userpb.ListUsersRequest
 	return s.userClient.ListUsers(ctx, request)
 }
 
+func (s *server) GetFileMetadata(ctx context.Context, request *storagepb.GetFileMetadataRequest) (*storagepb.FileMetaData, error) {
+	return s.storageClient.GetFileMetadata(ctx, request)
+}
+
 func main() {
 	configs := config.LoadConfigs()
 

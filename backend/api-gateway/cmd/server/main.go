@@ -177,6 +177,12 @@ func main() {
 		log.Printf("Failed to route to /api/file:%s", err)
 	}
 
+	downloadService := service.NewFileDownloadService(storageClient)
+	downloadHandler := httpTransport.NewFileDownloadHandler(downloadService)
+	if err := downloadHandler.RegisterRoutes(gwmux); err != nil {
+		log.Printf("Failed to route to /api/storage/file/download: %s", err)
+	}
+
 	// Rate limiter
 	rl := middleware.NewRateLimiter()
 	rateLimitedAPI := rl.Middleware(gwmux)

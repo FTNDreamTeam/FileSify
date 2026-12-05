@@ -19,12 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	StorageService_CreateFolder_FullMethodName = "/storage.v1.StorageService/CreateFolder"
-	StorageService_UploadFile_FullMethodName   = "/storage.v1.StorageService/UploadFile"
-	StorageService_ListFiles_FullMethodName    = "/storage.v1.StorageService/ListFiles"
-	StorageService_RenameFolder_FullMethodName = "/storage.v1.StorageService/RenameFolder"
-	StorageService_RenameFile_FullMethodName   = "/storage.v1.StorageService/RenameFile"
-	StorageService_DownloadFile_FullMethodName = "/storage.v1.StorageService/DownloadFile"
+	StorageService_CreateFolder_FullMethodName    = "/storage.v1.StorageService/CreateFolder"
+	StorageService_UploadFile_FullMethodName      = "/storage.v1.StorageService/UploadFile"
+	StorageService_ListFiles_FullMethodName       = "/storage.v1.StorageService/ListFiles"
+	StorageService_RenameFolder_FullMethodName    = "/storage.v1.StorageService/RenameFolder"
+	StorageService_RenameFile_FullMethodName      = "/storage.v1.StorageService/RenameFile"
+	StorageService_DownloadFile_FullMethodName    = "/storage.v1.StorageService/DownloadFile"
+	StorageService_GetFileMetadata_FullMethodName = "/storage.v1.StorageService/GetFileMetadata"
 )
 
 // StorageServiceClient is the client API for StorageService service.
@@ -37,6 +38,7 @@ type StorageServiceClient interface {
 	RenameFolder(ctx context.Context, in *RenameFolderRequest, opts ...grpc.CallOption) (*RenameFolderResponse, error)
 	RenameFile(ctx context.Context, in *RenameFileRequest, opts ...grpc.CallOption) (*RenameFileResponse, error)
 	DownloadFile(ctx context.Context, in *DownloadFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[DownloadFileResponse], error)
+	GetFileMetadata(ctx context.Context, in *GetFileMetadataRequest, opts ...grpc.CallOption) (*FileMetaData, error)
 }
 
 type storageServiceClient struct {
@@ -119,6 +121,16 @@ func (c *storageServiceClient) DownloadFile(ctx context.Context, in *DownloadFil
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type StorageService_DownloadFileClient = grpc.ServerStreamingClient[DownloadFileResponse]
 
+func (c *storageServiceClient) GetFileMetadata(ctx context.Context, in *GetFileMetadataRequest, opts ...grpc.CallOption) (*FileMetaData, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileMetaData)
+	err := c.cc.Invoke(ctx, StorageService_GetFileMetadata_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // StorageServiceServer is the server API for StorageService service.
 // All implementations must embed UnimplementedStorageServiceServer
 // for forward compatibility.
@@ -129,6 +141,7 @@ type StorageServiceServer interface {
 	RenameFolder(context.Context, *RenameFolderRequest) (*RenameFolderResponse, error)
 	RenameFile(context.Context, *RenameFileRequest) (*RenameFileResponse, error)
 	DownloadFile(*DownloadFileRequest, grpc.ServerStreamingServer[DownloadFileResponse]) error
+	GetFileMetadata(context.Context, *GetFileMetadataRequest) (*FileMetaData, error)
 	mustEmbedUnimplementedStorageServiceServer()
 }
 
@@ -156,6 +169,9 @@ func (UnimplementedStorageServiceServer) RenameFile(context.Context, *RenameFile
 }
 func (UnimplementedStorageServiceServer) DownloadFile(*DownloadFileRequest, grpc.ServerStreamingServer[DownloadFileResponse]) error {
 	return status.Error(codes.Unimplemented, "method DownloadFile not implemented")
+}
+func (UnimplementedStorageServiceServer) GetFileMetadata(context.Context, *GetFileMetadataRequest) (*FileMetaData, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetFileMetadata not implemented")
 }
 func (UnimplementedStorageServiceServer) mustEmbedUnimplementedStorageServiceServer() {}
 func (UnimplementedStorageServiceServer) testEmbeddedByValue()                        {}
@@ -268,6 +284,24 @@ func _StorageService_DownloadFile_Handler(srv interface{}, stream grpc.ServerStr
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type StorageService_DownloadFileServer = grpc.ServerStreamingServer[DownloadFileResponse]
 
+func _StorageService_GetFileMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFileMetadataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StorageServiceServer).GetFileMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StorageService_GetFileMetadata_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StorageServiceServer).GetFileMetadata(ctx, req.(*GetFileMetadataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // StorageService_ServiceDesc is the grpc.ServiceDesc for StorageService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -290,6 +324,10 @@ var StorageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RenameFile",
 			Handler:    _StorageService_RenameFile_Handler,
+		},
+		{
+			MethodName: "GetFileMetadata",
+			Handler:    _StorageService_GetFileMetadata_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

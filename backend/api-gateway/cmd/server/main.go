@@ -19,7 +19,6 @@ import (
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -115,37 +114,33 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
-	// Dial user-service
-	userConn, err := grpc.NewClient(
-		"user-service:"+configs.USER_SERVICE_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
-	)
-	if err != nil {
-		log.Println("Failed to dial user-service:", err)
+	dialService := func(target string) *grpc.ClientConn {
+		conn, err := rpc.NewClient(rpc.ClientConfig{
+			Target:    target,
+			EnableTLS: configs.ENABLE_TLS,
+			CertFile:  configs.TLS_CERT_PATH,
+			KeyFile:   configs.TLS_KEY_PATH,
+			CAFile:    configs.TLS_CA_PATH,
+		})
+		if err != nil {
+			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
+		}
+		return conn
 	}
+
+	// Dial user-service
+	userConn := dialService("user-service:" + configs.USER_SERVICE_PORT)
+	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Dial data-storage-service
-	storageConn, err := grpc.NewClient(
-		"data-storage-service:"+configs.STORAGE_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
-	)
-	if err != nil {
-		log.Println("Failed to dial data-storage-service:", err)
-	}
+	storageConn := dialService("storage-service:" + configs.STORAGE_PORT)
+	defer storageConn.Close()
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
 	// Dial notification-service
-	notificationConn, err := grpc.NewClient(
-		"notification-service:"+configs.NOTIFICATION_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
-	)
-	if err != nil {
-		log.Println("Failed to dial notification-service:", err)
-	}
+	notificationConn := dialService("notification-service:" + configs.NOTIFICATION_PORT)
+	defer notificationConn.Close()
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
 	// Start internal gRPC server
@@ -162,13 +157,8 @@ func main() {
 	}()
 
 	// Dial the gateway's own gRPC server, so gwmux can forward REST → gRPC
-	gwConn, err := grpc.NewClient(
-		"api-gateway:"+configs.GATEWAY_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		log.Println("Failed to dial gateway gRPC:", err)
-	}
+	gwConn := dialService("api-gateway:" + configs.GATEWAY_PORT)
+	defer gwConn.Close()
 
 	gwmux := runtime.NewServeMux()
 	if err := pb.RegisterGatewayServiceHandler(context.Background(), gwmux, gwConn); err != nil {

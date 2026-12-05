@@ -128,6 +128,24 @@ func main() {
 	if err != nil {
 		log.Println("Failed to dial user-service:", err)
 	}
+
+	dialService := func(target string) *grpc.ClientConn {
+		conn, err := rpc.NewClient(rpc.ClientConfig{
+			Target:    target,
+			EnableTLS: configs.ENABLE_TLS,
+			CertFile:  configs.TLS_CERT_PATH,
+			KeyFile:   configs.TLS_KEY_PATH,
+			CAFile:    configs.TLS_CA_PATH,
+		})
+		if err != nil {
+			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
+		}
+		return conn
+	}
+
+	// Dial user-service
+	userConn = dialService("user-service:" + configs.USER_SERVICE_PORT)
+	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Secured client Data Storage Service

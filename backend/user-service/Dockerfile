@@ -1,10 +1,11 @@
-FROM golang:1.27.3-alpine AS builder
+FROM golang:1.27.4-alpine AS builder
 
 WORKDIR /app
 
 COPY ./gen ./gen
 
 COPY ./user-service/go.mod ./user-service/go.sum ./user-service/
+COPY ./pkg ./pkg
 
 WORKDIR /app/user-service
 RUN go mod download

@@ -17,9 +17,9 @@ import (
 
 	config "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/config"
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -115,10 +115,14 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
-	// Dial user-service
+	// --- SECURED CLIENT: User Service ---
+	userCreds, err := tlsutil.GetClientCreds("user-service")
+	if err != nil {
+		log.Fatalln("Failed to load client creds for user-service:", err)
+	}
 	userConn, err := grpc.NewClient(
 		"user-service:"+configs.USER_SERVICE_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(userCreds),
 		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
 	)
 	if err != nil {
@@ -126,10 +130,14 @@ func main() {
 	}
 	userClient := userpb.NewUserServiceClient(userConn)
 
-	// Dial data-storage-service
+	// --- SECURED CLIENT: Data Storage Service ---
+	storageCreds, err := tlsutil.GetClientCreds("data-storage-service")
+	if err != nil {
+		log.Fatalln("Failed to load client creds for data-storage-service:", err)
+	}
 	storageConn, err := grpc.NewClient(
 		"data-storage-service:"+configs.STORAGE_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(storageCreds),
 		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
 	)
 	if err != nil {
@@ -137,10 +145,14 @@ func main() {
 	}
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
-	// Dial notification-service
+	// --- SECURED CLIENT: Notification Service ---
+	notifCreds, err := tlsutil.GetClientCreds("notification-service")
+	if err != nil {
+		log.Fatalln("Failed to load client creds for notification-service:", err)
+	}
 	notificationConn, err := grpc.NewClient(
 		"notification-service:"+configs.NOTIFICATION_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(notifCreds),
 		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
 	)
 	if err != nil {
@@ -148,8 +160,12 @@ func main() {
 	}
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
-	// Start internal gRPC server
-	grpcServer := grpc.NewServer()
+	// --- SECURED SERVER ---
+	serverCreds, err := tlsutil.GetServerCreds()
+	if err != nil {
+		log.Fatalln("Failed to load server creds:", err)
+	}
+	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
 
 	pb.RegisterGatewayServiceServer(grpcServer, &server{
 		userClient:         userClient,
@@ -161,10 +177,14 @@ func main() {
 		log.Println(grpcServer.Serve(lis))
 	}()
 
-	// Dial the gateway's own gRPC server, so gwmux can forward REST → gRPC
+	// Secured gRPC-Gateway
+	gwCreds, err := tlsutil.GetClientCreds("api-gateway")
+	if err != nil {
+		log.Println("Failed to load client creds for self:", err)
+	}
 	gwConn, err := grpc.NewClient(
 		"api-gateway:"+configs.GATEWAY_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(gwCreds),
 	)
 	if err != nil {
 		log.Println("Failed to dial gateway gRPC:", err)

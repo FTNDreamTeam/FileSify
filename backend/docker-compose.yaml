@@ -10,7 +10,7 @@ services:
       - "${GATEWAY_PORT}:${GATEWAY_PORT}"
       - "${UI_PORT}:${UI_PORT}"
     volumes:
-      - ./backend/certs:/app/certs:ro
+      - ./certs:/app/certs:ro
     depends_on:
       - user-service
     networks:

@@ -3,7 +3,7 @@ FROM golang:1.27.4-alpine AS builder
 WORKDIR /app
 
 COPY ./gen ./gen
-COPY certs /app/certs
+COPY ./certs ./certs
 COPY ./user-service/go.mod ./user-service/go.sum ./user-service/
 COPY ./pkg ./pkg
 
@@ -15,6 +15,10 @@ COPY ./user-service/ .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /user-service .
 
 FROM alpine:latest
+
+WORKDIR /app
+
+COPY --from=builder /app/certs /app/certs
 
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 

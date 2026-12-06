@@ -1,4 +1,4 @@
-FROM golang:1.27.3-alpine AS builder
+FROM golang:1.27.4-alpine AS builder
 
 WORKDIR /app
 
@@ -7,7 +7,7 @@ COPY ./gen ./gen
 
 # 2. Copy the notification service go.mod and go.sum
 COPY ./notification-service/go.mod ./notification-service/go.sum ./notification-service/
-
+COPY ./pkg ./pkg 
 # 3. Set working directory and download dependencies
 WORKDIR /app/notification-service
 RUN go mod download

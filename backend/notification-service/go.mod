@@ -1,9 +1,10 @@
 module github.com/FTNDreamTeam/FileSify/backend/notification-service
 
-go 1.27.3
+go 1.27.4
 
 require (
 	gen v0.0.1
+	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-00010101000000-000000000000
 	github.com/gocql/gocql v1.7.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
@@ -21,3 +22,5 @@ require (
 )
 
 replace gen => ../gen
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil

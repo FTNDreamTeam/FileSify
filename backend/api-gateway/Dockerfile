@@ -1,4 +1,4 @@
-FROM golang:1.27.3-alpine AS builder
+FROM golang:1.27.4-alpine AS builder
 
 WORKDIR /app
 
@@ -7,7 +7,7 @@ COPY ./backend/gen ./backend/gen
 COPY ./frontend ./frontend
 
 COPY ./backend/api-gateway/go.mod ./backend/api-gateway/go.sum ./backend/api-gateway/
-
+COPY ./backend/pkg ./backend/pkg  
 WORKDIR /app/backend/api-gateway
 RUN go mod download
 

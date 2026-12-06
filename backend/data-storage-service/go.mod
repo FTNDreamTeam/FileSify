@@ -4,10 +4,12 @@ go 1.27.3
 
 require (
 	gen v0.0.1
+	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0
 	github.com/minio/minio-go/v7 v7.4.1
 	go.mongodb.org/mongo-driver v1.17.10
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
 	google.golang.org/grpc v1.85.0
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
@@ -35,8 +37,9 @@ require (
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
-	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/ini.v1 v1.67.3 // indirect
 )
 
 replace gen => ../gen
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil

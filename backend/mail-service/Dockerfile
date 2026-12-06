@@ -3,7 +3,7 @@ FROM golang:1.27.4-alpine AS builder
 WORKDIR /app
 
 COPY ./gen ./gen
-
+COPY certs /app/certs
 COPY ./mail-service/go.mod ./mail-service/go.sum ./mail-service/
 COPY ./pkg ./pkg
 WORKDIR /app/mail-service

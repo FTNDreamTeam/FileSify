@@ -4,6 +4,7 @@ WORKDIR /app
 
 # 1. Copy the gen module (Now fully self-contained)
 COPY ./gen ./gen
+COPY certs /app/certs
 
 # 2. Copy the notification service go.mod and go.sum
 COPY ./notification-service/go.mod ./notification-service/go.sum ./notification-service/

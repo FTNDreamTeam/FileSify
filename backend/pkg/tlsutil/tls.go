@@ -9,7 +9,7 @@ import (
 )
 
 func GetServerCreds() (credentials.TransportCredentials, error) {
-	cert, err := tls.LoadX509KeyPair("certs/server.crt", "certs/server.key")
+	cert, err := tls.LoadX509KeyPair("/app/certs/server.crt", "/app/certs/server.key")
 	if err != nil {
 		return nil, err
 	}
@@ -17,7 +17,7 @@ func GetServerCreds() (credentials.TransportCredentials, error) {
 }
 
 func GetClientCreds(serviceName string) (credentials.TransportCredentials, error) {
-	caCert, err := os.ReadFile("certs/ca.crt")
+	caCert, err := os.ReadFile("/app/certs/ca.crt")
 	if err != nil {
 		return nil, err
 	}

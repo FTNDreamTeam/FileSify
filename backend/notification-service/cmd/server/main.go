@@ -61,7 +61,7 @@ func main() {
 	}
 
 	// Secured server connection
-	serverCreds, err := tlsutil.GetServerCreds()
+	serverCreds, err := tlsutil.GetServerCreds("notification-service")
 	if err != nil {
 		log.Fatalf("Failed to load server creds: %v", err)
 	}

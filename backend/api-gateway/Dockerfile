@@ -3,7 +3,7 @@ FROM golang:1.27.4-alpine AS builder
 WORKDIR /app
 
 COPY ./backend/gen ./backend/gen
-COPY ./backend/certs ./backend/certs
+COPY ./backend/certs/ca.crt ./backend/certs/api-gateway.crt ./backend/certs/api-gateway.key ./backend/certs/
 
 COPY ./frontend ./frontend
 

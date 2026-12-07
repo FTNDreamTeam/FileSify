@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY ./gen ./gen
 COPY ./pkg ./pkg
-COPY ./certs ./certs
+COPY ./certs/ca.crt ./certs/data-storage-service.crt ./certs/data-storage-service.key ./certs/
 
 COPY ./data-storage-service/go.mod ./data-storage-service/go.sum ./data-storage-service/
 WORKDIR /app/data-storage-service

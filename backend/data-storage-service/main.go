@@ -12,10 +12,10 @@ import (
 
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/server"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/storage"
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -37,8 +37,17 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	userConn, err := grpc.NewClient("user-service:"+userServicePort, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	// Secured client connection to user-service
+	userCreds, err := tlsutil.GetClientCreds("user-service")
+	if err != nil {
+		log.Fatalf("Failed to load client creds: %v", err)
+	}
+	userConn, err := grpc.NewClient("user-service:"+userServicePort, grpc.WithTransportCredentials(userCreds))
+	if err != nil {
+		log.Fatalf("Failed to dial user-service: %v", err)
+	}
 	userClient := userpb.NewUserServiceClient(userConn)
+
 	//Metadata DB
 	mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoUri))
 
@@ -83,7 +92,12 @@ func main() {
 		time.Sleep(5 * time.Second)
 	}
 
-	grpcServer := grpc.NewServer()
+	// Secured server connection
+	serverCreds, err := tlsutil.GetServerCreds()
+	if err != nil {
+		log.Fatalf("Failed to load server creds: %v", err)
+	}
+	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
 
 	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl)
 

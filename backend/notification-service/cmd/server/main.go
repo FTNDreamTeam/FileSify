@@ -7,7 +7,6 @@ import (
 
 	"github.com/gocql/gocql"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 
 	notificationpb "gen/notification-service-gen"
@@ -17,6 +16,7 @@ import (
 	"github.com/FTNDreamTeam/FileSify/backend/notification-service/internal/repo"
 	"github.com/FTNDreamTeam/FileSify/backend/notification-service/internal/service"
 	grpcTransport "github.com/FTNDreamTeam/FileSify/backend/notification-service/internal/transport/grpc"
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 )
 
 func main() {
@@ -34,10 +34,14 @@ func main() {
 	}
 	defer session.Close()
 
-	// Dial user-service for token validation
+	// Secured client connection to user-service
+	userCreds, err := tlsutil.GetClientCreds("user-service")
+	if err != nil {
+		log.Fatalf("Failed to load client creds: %v", err)
+	}
 	userConn, err := grpc.NewClient(
 		"user-service:"+configs.USER_SERVICE_PORT,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(userCreds),
 	)
 	if err != nil {
 		log.Fatalf("Failed to dial user-service: %v", err)
@@ -56,7 +60,13 @@ func main() {
 		log.Fatalf("Failed to listen: %v", err)
 	}
 
-	grpcServer := grpc.NewServer()
+	// Secured server connection
+	serverCreds, err := tlsutil.GetServerCreds()
+	if err != nil {
+		log.Fatalf("Failed to load server creds: %v", err)
+	}
+	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
+
 	notificationpb.RegisterNotificationServiceServer(grpcServer, notificationHandler)
 	reflection.Register(grpcServer)
 

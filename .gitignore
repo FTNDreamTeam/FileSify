@@ -33,3 +33,9 @@ go.work.sum
 .idea/
 .vscode/
 backend/user-service/logs/
+
+# Certs
+*.key
+*.csr
+*.srl
+*.crt

@@ -1,11 +1,8 @@
-module rpcclient
+module github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient
 
 go 1.27.4
 
-require (
-	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-20261208110208-64e7283ab0aa
-	google.golang.org/grpc v1.85.0
-)
+require google.golang.org/grpc v1.85.0
 
 require (
 	golang.org/x/net v0.60.0 // indirect

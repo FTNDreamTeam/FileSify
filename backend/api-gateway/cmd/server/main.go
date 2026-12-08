@@ -135,33 +135,13 @@ func main() {
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Secured client Data Storage Service
-	storageCreds, err := tlsutil.GetClientCreds("api-gateway", "data-storage-service")
-	if err != nil {
-		log.Fatalln("Failed to load client creds for data-storage-service:", err)
-	}
-	storageConn, err := grpc.NewClient(
-		"data-storage-service:"+configs.STORAGE_PORT,
-		grpc.WithTransportCredentials(storageCreds),
-		grpc.WithUnaryInterceptor(rpcclient.ForwardMetadataInterceptor),
-	)
-	if err != nil {
-		log.Println("Failed to dial data-storage-service:", err)
-	}
+	storageConn := dialService("data-storage-service:" + configs.STORAGE_PORT)
+	defer storageConn.Close()
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
 	// Secured client Notification Service
-	notifCreds, err := tlsutil.GetClientCreds("api-gateway", "notification-service")
-	if err != nil {
-		log.Fatalln("Failed to load client creds for notification-service:", err)
-	}
-	notificationConn, err := grpc.NewClient(
-		"notification-service:"+configs.NOTIFICATION_PORT,
-		grpc.WithTransportCredentials(notifCreds),
-		grpc.WithUnaryInterceptor(rpcclient.ForwardMetadataInterceptor),
-	)
-	if err != nil {
-		log.Println("Failed to dial notification-service:", err)
-	}
+	notificationConn := dialService("notification-service:" + configs.NOTIFICATION_PORT)
+	defer notificationConn.Close()
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
 	// Secured gRPC server
@@ -182,17 +162,8 @@ func main() {
 	}()
 
 	// Secured gRPC-Gateway
-	gwCreds, err := tlsutil.GetClientCreds("api-gateway", "api-gateway")
-	if err != nil {
-		log.Println("Failed to load client creds for self:", err)
-	}
-	gwConn, err := grpc.NewClient(
-		"api-gateway:"+configs.GATEWAY_PORT,
-		grpc.WithTransportCredentials(gwCreds),
-	)
-	if err != nil {
-		log.Println("Failed to dial gateway gRPC:", err)
-	}
+	gwConn := dialService("api-gateway:" + configs.GATEWAY_PORT)
+	defer gwConn.Close()
 
 	gwmux := runtime.NewServeMux()
 	if err := pb.RegisterGatewayServiceHandler(context.Background(), gwmux, gwConn); err != nil {

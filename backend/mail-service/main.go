@@ -2,12 +2,12 @@ package main
 
 import (
 	"log"
+	"mailService/config"
 	"mailService/server"
 	"net"
 	"os"
 
 	mailpb "gen/mail-service"
-	userpb "gen/user-service-gen"
 
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 	"google.golang.org/grpc"
@@ -15,24 +15,13 @@ import (
 )
 
 func main() {
-	lis, err := net.Listen("tcp", ":"+os.Getenv("PORT"))
+
+	configs := config.LoadConfigs()
+
+	lis, err := net.Listen("tcp", ":"+configs.PORT)
 	if err != nil {
 		log.Fatalf("Failed to listen on port %s: %v", os.Getenv("PORT"), err)
 	}
-
-	// Secured client connection to user-service
-	userCreds, err := tlsutil.GetClientCreds("mail-service", "user-service")
-	if err != nil {
-		log.Fatalf("Failed to load client creds: %v", err)
-	}
-	userConn, err := grpc.NewClient(
-		"user-service:"+os.Getenv("USER_SERVICE_PORT"),
-		grpc.WithTransportCredentials(userCreds),
-	)
-	if err != nil {
-		log.Fatalf("Failed to dial user-service: %v", err)
-	}
-	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Secured server connection
 	serverCreds, err := tlsutil.GetServerCreds("mail-service")
@@ -41,7 +30,7 @@ func main() {
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
 
-	mailServer := server.NewMailServer(userClient)
+	mailServer := server.NewMailServer()
 
 	mailpb.RegisterMailServiceServer(grpcServer, mailServer)
 	reflection.Register(grpcServer)

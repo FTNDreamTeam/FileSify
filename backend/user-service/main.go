@@ -90,7 +90,7 @@ func main() {
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
 	// Secured client connection to user-service
-	serverCreds, err := tlsutil.GetServerCreds()
+	serverCreds, err := tlsutil.GetServerCreds("user-service")
 	if err != nil {
 		log.Fatalf("Failed to load server creds: %v", err)
 	}

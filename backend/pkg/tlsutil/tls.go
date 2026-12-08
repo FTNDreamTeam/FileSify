@@ -8,8 +8,8 @@ import (
 	"google.golang.org/grpc/credentials"
 )
 
-func GetServerCreds() (credentials.TransportCredentials, error) {
-	cert, err := tls.LoadX509KeyPair("/app/certs/server.crt", "/app/certs/server.key")
+func GetServerCreds(serviceName string) (credentials.TransportCredentials, error) {
+	cert, err := tls.LoadX509KeyPair("/app/certs/"+serviceName+".crt", "/app/certs/"+serviceName+".key")
 	if err != nil {
 		return nil, err
 	}

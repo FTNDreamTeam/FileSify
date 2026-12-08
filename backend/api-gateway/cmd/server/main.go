@@ -115,7 +115,7 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
-	// --- SECURED CLIENT: User Service ---
+	// Secured client User Service
 	userCreds, err := tlsutil.GetClientCreds("user-service")
 	if err != nil {
 		log.Fatalln("Failed to load client creds for user-service:", err)
@@ -130,7 +130,7 @@ func main() {
 	}
 	userClient := userpb.NewUserServiceClient(userConn)
 
-	// --- SECURED CLIENT: Data Storage Service ---
+	// Secured client Data Storage Service
 	storageCreds, err := tlsutil.GetClientCreds("data-storage-service")
 	if err != nil {
 		log.Fatalln("Failed to load client creds for data-storage-service:", err)
@@ -145,7 +145,7 @@ func main() {
 	}
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
-	// --- SECURED CLIENT: Notification Service ---
+	// Secured client Notification Service
 	notifCreds, err := tlsutil.GetClientCreds("notification-service")
 	if err != nil {
 		log.Fatalln("Failed to load client creds for notification-service:", err)
@@ -160,8 +160,8 @@ func main() {
 	}
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
-	// --- SECURED SERVER ---
-	serverCreds, err := tlsutil.GetServerCreds()
+	// Secured gRPC server
+	serverCreds, err := tlsutil.GetServerCreds("api-gateway")
 	if err != nil {
 		log.Fatalln("Failed to load server creds:", err)
 	}

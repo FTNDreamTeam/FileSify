@@ -1,0 +1,18 @@
+[req]
+distinguished_name = req_distinguished_name
+req_extensions = v3_req
+prompt = no
+
+[req_distinguished_name]
+CN = placeholder
+
+[v3_req]
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = api-gateway
+DNS.2 = user-service
+DNS.3 = data-storage-service
+DNS.4 = notification-service
+DNS.5 = mail-service
+DNS.6 = localhost

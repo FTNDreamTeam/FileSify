@@ -5,7 +5,7 @@ WORKDIR /app
 # 1. Copy the gen module (Now fully self-contained)
 COPY ./gen ./gen
 COPY ./pkg ./pkg
-COPY ./certs ./certs
+COPY ./certs/ca.crt ./certs/notification-service.crt ./certs/notification-service.key ./certs/
 
 # 2. Copy the notification service go.mod and go.sum
 COPY ./notification-service/go.mod ./notification-service/go.sum ./notification-service/

@@ -8,12 +8,12 @@ import (
 
 	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/middleware"
 	httpTransport "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/transport/http"
-	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/transport/rpc"
 
 	storagepb "gen/data-storage-service-gen"
 	pb "gen/gateway"
 	notificationpb "gen/notification-service-gen"
 	userpb "gen/user-service-gen"
+	rpcclient "pkg/rpcclient"
 
 	config "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/config"
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
@@ -115,22 +115,8 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
-	// Secured client User Service
-	userCreds, err := tlsutil.GetClientCreds("user-service")
-	if err != nil {
-		log.Fatalln("Failed to load client creds for user-service:", err)
-	}
-	userConn, err := grpc.NewClient(
-		"user-service:"+configs.USER_SERVICE_PORT,
-		grpc.WithTransportCredentials(userCreds),
-		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
-	)
-	if err != nil {
-		log.Println("Failed to dial user-service:", err)
-	}
-
 	dialService := func(target string) *grpc.ClientConn {
-		conn, err := rpc.NewClient(rpc.ClientConfig{
+		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
 			Target:    target,
 			EnableTLS: configs.ENABLE_TLS,
 			CertFile:  configs.TLS_CERT_PATH,
@@ -144,7 +130,7 @@ func main() {
 	}
 
 	// Dial user-service
-	userConn = dialService("user-service:" + configs.USER_SERVICE_PORT)
+	userConn := dialService("user-service:" + configs.USER_SERVICE_PORT)
 	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
@@ -156,7 +142,7 @@ func main() {
 	storageConn, err := grpc.NewClient(
 		"data-storage-service:"+configs.STORAGE_PORT,
 		grpc.WithTransportCredentials(storageCreds),
-		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
+		grpc.WithUnaryInterceptor(rpcclient.ForwardMetadataInterceptor),
 	)
 	if err != nil {
 		log.Println("Failed to dial data-storage-service:", err)
@@ -171,7 +157,7 @@ func main() {
 	notificationConn, err := grpc.NewClient(
 		"notification-service:"+configs.NOTIFICATION_PORT,
 		grpc.WithTransportCredentials(notifCreds),
-		grpc.WithUnaryInterceptor(rpc.ForwardMetadataInterceptor),
+		grpc.WithUnaryInterceptor(rpcclient.ForwardMetadataInterceptor),
 	)
 	if err != nil {
 		log.Println("Failed to dial notification-service:", err)

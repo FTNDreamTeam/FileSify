@@ -1,4 +1,4 @@
-package rpc
+package rpcclient
 
 import (
 	"crypto/tls"

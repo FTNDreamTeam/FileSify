@@ -1,3 +1,5 @@
+github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-20261208110208-64e7283ab0aa h1:ydQ69k64M/ZWEwjpPrPSqwlcXGNIVMosE8QHbmVrzOg=
+github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-20261208110208-64e7283ab0aa/go.mod h1:/oSrAmDpC0BlEL73Yx8ORjmqichxWRBWyfCesthErBc=
 github.com/golang/protobuf v1.5.4 h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=
 github.com/golang/protobuf v1.5.4/go.mod h1:lnTiLA8Wa4RWRcIUkrtSVa5nRhsEGBg48fD6rSs7xps=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=

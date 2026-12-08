@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	gen v0.0.1
-	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0
+	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-20261208110208-64e7283ab0aa
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0
 	golang.org/x/time v0.16.0
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
@@ -20,6 +20,7 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20261118221215-c8830f628b3f // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.6.2 // indirect
+	pkg/rpcclient v0.0.0-00010101000000-000000000000
 )
 
 tool (
@@ -31,4 +32,4 @@ tool (
 
 replace gen => ../gen
 
-replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
+replace pkg/rpcclient => ../pkg/rpcclient

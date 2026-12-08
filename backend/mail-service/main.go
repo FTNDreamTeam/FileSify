@@ -21,7 +21,7 @@ func main() {
 	}
 
 	// Secured client connection to user-service
-	userCreds, err := tlsutil.GetClientCreds("user-service")
+	userCreds, err := tlsutil.GetClientCreds("mail-service", "user-service")
 	if err != nil {
 		log.Fatalf("Failed to load client creds: %v", err)
 	}

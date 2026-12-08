@@ -61,7 +61,7 @@ func main() {
 	}
 
 	// Secured client connection to mail-service
-	mailCreds, err := tlsutil.GetClientCreds("mail-service")
+	mailCreds, err := tlsutil.GetClientCreds("user-service", "mail-service")
 	if err != nil {
 		log.Fatalf("Failed to load client creds for mail-service: %v", err)
 	}
@@ -77,7 +77,7 @@ func main() {
 	twoFactorService := server.NewTFAService(redis.NewClient(&redis.Options{Addr: "redis-otp:" + os.Getenv("REDIS_PORT"), Username: "", Password: ""}), []byte(os.Getenv("HMAC_SERCRET")))
 
 	// Secured client connection to data-storage-service
-	storageCreds, err := tlsutil.GetClientCreds("data-storage-service")
+	storageCreds, err := tlsutil.GetClientCreds("user-service", "data-storage-service")
 	if err != nil {
 		log.Fatalf("Failed to load client creds for data-storage-service: %v", err)
 	}

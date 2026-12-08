@@ -14,10 +14,10 @@ import (
 	notificationpb "gen/notification-service-gen"
 	userpb "gen/user-service-gen"
 	rpcclient "pkg/rpcclient"
+	tlsutil "pkg/tlsutil"
 
 	config "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/config"
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
-	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -135,7 +135,7 @@ func main() {
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Secured client Data Storage Service
-	storageCreds, err := tlsutil.GetClientCreds("data-storage-service")
+	storageCreds, err := tlsutil.GetClientCreds("api-gateway", "data-storage-service")
 	if err != nil {
 		log.Fatalln("Failed to load client creds for data-storage-service:", err)
 	}
@@ -150,7 +150,7 @@ func main() {
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
 	// Secured client Notification Service
-	notifCreds, err := tlsutil.GetClientCreds("notification-service")
+	notifCreds, err := tlsutil.GetClientCreds("api-gateway", "notification-service")
 	if err != nil {
 		log.Fatalln("Failed to load client creds for notification-service:", err)
 	}
@@ -182,7 +182,7 @@ func main() {
 	}()
 
 	// Secured gRPC-Gateway
-	gwCreds, err := tlsutil.GetClientCreds("api-gateway")
+	gwCreds, err := tlsutil.GetClientCreds("api-gateway", "api-gateway")
 	if err != nil {
 		log.Println("Failed to load client creds for self:", err)
 	}

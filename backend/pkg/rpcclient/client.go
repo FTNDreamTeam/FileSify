@@ -20,6 +20,7 @@ type ClientConfig struct {
 	KeyFile           string
 	CAFile            string
 	ConnectionTimeout time.Duration
+	CallTimeout       time.Duration
 	KeepAliveTime     time.Duration
 	KeepAliveTimeout  time.Duration
 }
@@ -45,7 +46,17 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 		cfg.KeepAliveTimeout = 10 * time.Second
 	}
 	if cfg.ConnectionTimeout == 0 {
-		cfg.ConnectionTimeout = 5 * time.Second
+		cfg.ConnectionTimeout = 3 * time.Second
+	}
+	if cfg.CallTimeout == 0 {
+		if v := os.Getenv("RPC_CALL_TIMEOUT"); v != "" {
+			if d, err := time.ParseDuration(v); err == nil && d > 0 {
+				cfg.CallTimeout = d
+			}
+		}
+		if cfg.CallTimeout == 0 {
+			cfg.CallTimeout = 3 * time.Second
+		}
 	}
 
 	kaParams := keepalive.ClientParameters{
@@ -60,7 +71,10 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 		grpc.WithConnectParams(grpc.ConnectParams{
 			MinConnectTimeout: cfg.ConnectionTimeout,
 		}),
-		grpc.WithUnaryInterceptor(ForwardMetadataInterceptor),
+		grpc.WithChainUnaryInterceptor(
+			UnaryTimeoutInterceptor(cfg.CallTimeout),
+			ForwardMetadataInterceptor,
+		),
 	}
 
 	return grpc.NewClient(cfg.Target, opts...)

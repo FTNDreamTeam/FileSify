@@ -50,8 +50,8 @@ func (rl *RateLimiter) GetClient(ip string) *rate.Limiter {
 
 	c, exists := rl.clients[ip]
 	if !exists {
-		// Allow 1 requests per second, with a burst of 2
-		limiter := rate.NewLimiter(1, 2)
+		// Allow 10 requests per second, with a burst of 20
+		limiter := rate.NewLimiter(10, 20)
 		rl.clients[ip] = &client{limiter: limiter, lastSeen: time.Now()}
 		return limiter
 	}

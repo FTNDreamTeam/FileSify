@@ -4,25 +4,35 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"log"
 	"os"
 	"time"
 
+	"github.com/sony/gobreaker/v2"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/keepalive"
+	"google.golang.org/grpc/status"
 )
 
 type ClientConfig struct {
-	Target            string
-	EnableTLS         bool
-	CertFile          string
-	KeyFile           string
-	CAFile            string
-	ConnectionTimeout time.Duration
-	CallTimeout       time.Duration
-	KeepAliveTime     time.Duration
-	KeepAliveTimeout  time.Duration
+	Target             string
+	EnableTLS          bool
+	CertFile           string
+	KeyFile            string
+	CAFile             string
+	ConnectionTimeout  time.Duration
+	CallTimeout        time.Duration
+	KeepAliveTime      time.Duration
+	KeepAliveTimeout   time.Duration
+	CBName             string
+	CBMaxRequests      uint32
+	CBInterval         time.Duration
+	CBTimeout          time.Duration
+	CBFailureThreshold uint32
+	CBDisabled         bool
 }
 
 func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
@@ -62,7 +72,7 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 	kaParams := keepalive.ClientParameters{
 		Time:                cfg.KeepAliveTime,
 		Timeout:             cfg.KeepAliveTimeout,
-		PermitWithoutStream: true,
+		PermitWithoutStream: false,
 	}
 
 	opts := []grpc.DialOption{
@@ -77,6 +87,51 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 		),
 	}
 
+	if !cfg.CBDisabled {
+		if cfg.CBName == "" {
+			cfg.CBName = cfg.Target
+		}
+		if cfg.CBMaxRequests == 0 {
+			cfg.CBMaxRequests = 5
+		}
+		if cfg.CBInterval == 0 {
+			cfg.CBInterval = 60 * time.Second
+		}
+		if cfg.CBTimeout == 0 {
+			cfg.CBTimeout = 30 * time.Second
+		}
+		if cfg.CBFailureThreshold == 0 {
+			cfg.CBFailureThreshold = 3
+		}
+
+		cb := gobreaker.NewCircuitBreaker[any](gobreaker.Settings{
+			Name:        cfg.CBName,
+			MaxRequests: cfg.CBMaxRequests,
+			Interval:    cfg.CBInterval,
+			Timeout:     cfg.CBTimeout,
+			ReadyToTrip: func(counts gobreaker.Counts) bool {
+				return counts.ConsecutiveFailures >= cfg.CBFailureThreshold
+			},
+			OnStateChange: func(name string, from, to gobreaker.State) {
+				log.Printf("circuit breaker %s: %s -> %s\n", name, from, to)
+			},
+			IsSuccessful: func(err error) bool {
+				if err == nil {
+					return true
+				}
+				switch status.Code(err) {
+				case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted, codes.Internal:
+					return false
+				default:
+					return true
+				}
+			},
+		})
+		opts = append(opts, grpc.WithUnaryInterceptor(BreakerInterceptor(cb)))
+	}
+
+	log.Printf("rpcclient: dialing %s", cfg.Target)
+	fmt.Println("rpcclient fmt-check:", cfg.Target)
 	return grpc.NewClient(cfg.Target, opts...)
 }
 

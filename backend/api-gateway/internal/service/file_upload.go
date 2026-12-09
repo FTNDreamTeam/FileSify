@@ -10,11 +10,13 @@ import (
 	storagepb "gen/data-storage-service-gen"
 	userpb "gen/user-service-gen"
 	"io"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/cache"
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -44,24 +46,58 @@ type UploadInput struct {
 type FileUploadService struct {
 	storageClient storagepb.StorageServiceClient
 	userClient    userpb.UserServiceClient
+	tokenCache    *cache.Cache
+	quotaCache    *cache.QuotaCache
 }
 
 func NewFileUploadService(storageClient storagepb.StorageServiceClient, userClient userpb.UserServiceClient) *FileUploadService {
 	return &FileUploadService{
 		storageClient: storageClient,
 		userClient:    userClient,
+		tokenCache:    cache.New(60 * time.Second),
+		quotaCache:    cache.NewQuotaCache(60 * time.Second),
 	}
+}
+
+// validateTokenWithFallback validates a token via user-service, falling
+// back to a 60s in-memory cache when user-service is unreachable
+func (s *FileUploadService) validateTokenWithFallback(ctx context.Context, token string) (string, error) {
+	authResp, err := s.userClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{Token: token})
+	if err == nil && authResp.GetUserId() != "" {
+		s.tokenCache.Set(token, authResp.GetUserId())
+		return authResp.GetUserId(), nil
+	}
+	if userID, ok := s.tokenCache.Get(token); ok {
+		log.Printf("fallback: gateway upload using cached token user=%s (reason=%v)", userID, err)
+		return userID, nil
+	}
+	return "", ErrUnauthorized
+}
+
+// checkQuotaWithFallback returns whether the user has room for fileSize.
+// Falls back to last-known cached quota, then optimistic allow if cache is cold
+func (s *FileUploadService) checkQuotaWithFallback(ctx context.Context, userID string, fileSize int64) bool {
+	resp, err := s.userClient.CheckStorageQuota(ctx, &storagepb.CheckStorageQuotaRequest{UserId: userID})
+	if err == nil {
+		quota := resp.GetQuota()
+		s.quotaCache.Set(userID, quota)
+		return int64(quota) >= fileSize/mb
+	}
+
+	if quota, ok := s.quotaCache.Get(userID); ok {
+		log.Printf("fallback: gateway using cached quota=%dMB user=%s (reason=%v)", quota, userID, err)
+		return int64(quota) >= fileSize/mb
+	}
+
+	log.Printf("fallback: gateway has no cached quota, allowing upload optimistically user=%s (reason=%v)", userID, err)
+	return true
 }
 
 func (s *FileUploadService) Upload(context context.Context, input UploadInput) error {
 
-	authResp, err := s.userClient.ValidateToken(context, &userpb.ValidateTokenRequest{Token: input.Token}) //Returns UserID for selecting users root folder
+	userID, err := s.validateTokenWithFallback(context, input.Token)
 	if err != nil {
-		return ErrUpstreamFailed
-	}
-
-	if authResp.GetUserId() == "" {
-		return ErrUnauthorized
+		return err
 	}
 
 	if input.FileSize > maxUploadSize {
@@ -127,10 +163,7 @@ func (s *FileUploadService) Upload(context context.Context, input UploadInput) e
 
 	input.FileContent = io.MultiReader(bytes.NewReader(headerBuffer[:n]), input.FileContent)
 
-	hasEnoughQuota, err := s.checkQuota(context, authResp.UserId, input.FileSize)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrUpstreamFailed, err)
-	} else if !hasEnoughQuota {
+	if !s.checkQuotaWithFallback(context, userID, input.FileSize) {
 		return ErrQuotaExceeded
 	}
 
@@ -146,7 +179,7 @@ func (s *FileUploadService) Upload(context context.Context, input UploadInput) e
 				Name:          input.Filename,
 				MimeType:      detectedMime,
 				Path:          input.FolderPath,
-				UserId:        authResp.GetUserId(),
+				UserId:        userID,
 				TimeCreatedAt: timestamppb.New(now),
 				DateCreatedAt: &date.Date{
 					Year:  int32(now.Year()),
@@ -203,14 +236,4 @@ func (s *FileUploadService) Upload(context context.Context, input UploadInput) e
 	}
 
 	return nil
-}
-
-func (s *FileUploadService) checkQuota(ctx context.Context, userID string, fileSize int64) (bool, error) {
-	storageResp, err := s.userClient.CheckStorageQuota(ctx, &storagepb.CheckStorageQuotaRequest{
-		UserId: userID,
-	})
-	if err != nil {
-		return false, err
-	}
-	return int64(storageResp.GetQuota()) >= fileSize/mb, nil
 }

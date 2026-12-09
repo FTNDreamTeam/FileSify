@@ -16,6 +16,7 @@ import (
 	pb "gen/data-storage-service-gen"
 	userpb "gen/user-service-gen"
 
+	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/cache"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/db"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/storage"
 	"github.com/minio/minio-go/v7"
@@ -34,10 +35,57 @@ type StorageServer struct {
 	UserClient userpb.UserServiceClient
 	FileMeta   *mongo.Collection
 	FolderMeta *mongo.Collection
+	tokenCache *cache.Cache
+	quotaCache *cache.QuotaCache
 }
 
 func NewStorageServer(store storage.ObjectStore, userClient userpb.UserServiceClient, fileMeta *mongo.Collection, folderMeta *mongo.Collection) *StorageServer {
-	return &StorageServer{Store: store, UserClient: userClient, FileMeta: fileMeta, FolderMeta: folderMeta}
+	return &StorageServer{Store: store, UserClient: userClient, FileMeta: fileMeta, FolderMeta: folderMeta, tokenCache: cache.New(60 * time.Second), quotaCache: cache.NewQuotaCache(60 * time.Second)}
+}
+
+// validateTokenWithFallback validates a token via user-service, falling back
+// to a short-lived in-memory cache when user-service is unreachable.
+// Cached entries expire after 60s.
+func (s *StorageServer) validateTokenWithFallback(ctx context.Context, token string) (string, error) {
+	// 1. Try user-service
+	valResp, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{Token: token})
+	if err == nil && valResp.GetUserId() != "" {
+		s.tokenCache.Set(token, valResp.GetUserId())
+		return valResp.GetUserId(), nil
+	}
+
+	// 2. Fallback: cached value if fresh
+	if userID, ok := s.tokenCache.Get(token); ok {
+		log.Printf("fallback: using cached token user=%s (reason=%v)", userID, err)
+		return userID, nil
+	}
+
+	// 3. No cache → clean error
+	return "", status.Error(codes.Unauthenticated, "authentication service unavailable")
+}
+
+// getQuotaWithFallback returns the user's remaining quota (in MB), falling
+// back to the last-known cached value when user-service is unreachable.
+// If both fail, returns MaxInt32 to allow the upload optimistically
+// the per-upload size limit and rate limiter still apply.
+func (s *StorageServer) getQuotaWithFallback(ctx context.Context, userID string) int32 {
+	// Try user-service
+	resp, err := s.UserClient.CheckStorageQuota(ctx, &pb.CheckStorageQuotaRequest{UserId: userID})
+	if err == nil {
+		quota := resp.GetQuota()
+		s.quotaCache.Set(userID, quota)
+		return quota
+	}
+
+	// Fallback: cached quota (bounded 60s staleness)
+	if quota, ok := s.quotaCache.Get(userID); ok {
+		log.Printf("fallback: using cached quota=%d for user=%s (reason=%v)", quota, userID, err)
+		return quota
+	}
+
+	// Fallback: optimistic (no cache — allow but log the risk)
+	log.Printf("fallback: no cached quota, allowing upload optimistically for user=%s (reason=%v)", userID, err)
+	return math.MaxInt32
 }
 
 func (s *StorageServer) CreateFolder(ctx context.Context, req *pb.CreateFolderRequest) (*pb.CreateFolderResponse, error) {
@@ -56,19 +104,18 @@ func (s *StorageServer) CreateFolder(ctx context.Context, req *pb.CreateFolderRe
 		Created: primitive.NewDateTimeFromTime(time.Now()),
 	}
 
-	if req.GetToken() != "" { //Checks if request has token
+	if req.GetToken() != "" {
+		//Checks if request has token
 		//If it does it means it is a user created folder
-		valResponse, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{ //Validate token
-			Token: req.GetToken(),
-		})
+		userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 		if err != nil {
 			log.Printf("Error validating token:%v", err)
-			return nil, status.Errorf(codes.Unauthenticated, "No token present:%v", err)
+			return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 		}
-		finalPath := valResponse.GetUserId() + "/" + folderPath // Folders in Silo must end with a slash
+		finalPath := userID + "/" + folderPath // Folders in Silo must end with a slash
 		folderPath = finalPath
 
-		fileMeta.Owner, err = primitive.ObjectIDFromHex(valResponse.GetUserId())
+		fileMeta.Owner, err = primitive.ObjectIDFromHex(userID)
 		if err != nil {
 			log.Printf("Couldn't create ObjectID from string:%v", err)
 		}
@@ -106,17 +153,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		return status.Errorf(codes.InvalidArgument, "First message must contain file metadata: %v", err)
 	}
 
-	resp, err := s.UserClient.CheckStorageQuota(stream.Context(), &pb.CheckStorageQuotaRequest{
-		UserId: meta.GetUserId(),
-	})
-
-	if err != nil {
-		log.Printf("Error checking storage quota:%v", err)
-		return status.Errorf(codes.Internal, "Error checking storage quota:%v", err)
-	}
-
-	remainingQuota := resp.GetQuota()
-
+	remainingQuota := s.getQuotaWithFallback(stream.Context(), meta.GetUserId())
 	if remainingQuota <= 0 {
 		log.Printf("Remaining storage quota:%d", remainingQuota)
 		return status.Error(codes.InvalidArgument, "There is no remaining storage quota")
@@ -231,13 +268,20 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		})
 	}
 
-	_, err = s.UserClient.ChangeUsedQuota(stream.Context(), &pb.ChangeQuotaRequest{
+	_, quotaErr := s.UserClient.ChangeUsedQuota(stream.Context(), &pb.ChangeQuotaRequest{
 		Amount: megaBytes,
 		UserId: meta.GetUserId(),
 	})
+	if quotaErr != nil {
+		// File is already saved in Silo. Don't fail the upload because of possible retry
+		log.Printf("fallback: failed to update used quota, file saved anyway (reason=%v)", quotaErr)
+	}
 
-	if err != nil {
-		return status.Errorf(codes.Internal, "Failed to decrease storage quota")
+	// Keep the local quota cache in sync
+	if userID := meta.GetUserId(); userID != "" {
+		if currentQuota, ok := s.quotaCache.Get(userID); ok {
+			s.quotaCache.Set(userID, currentQuota-megaBytes)
+		}
 	}
 
 	return stream.SendAndClose(&pb.UploadFileResponse{})
@@ -250,15 +294,11 @@ func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest)
 		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
 	}
 	// Validate the token and get the user ID
-	valResponse, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{
-		Token: req.GetToken(),
-	})
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 	if err != nil {
 		log.Printf("Error validating token:%v", err)
-		return nil, status.Errorf(codes.Unauthenticated, "No token present:%v", err)
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
-
-	userId := valResponse.GetUserId()
 
 	// Clean the request path and prepend the user ID to ensure users can only access their own files
 	requestPath := req.GetPath()
@@ -266,7 +306,7 @@ func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest)
 	cleanPath := strings.Trim(path.Clean("/"+requestPath), "/")
 
 	// Ensures users can only see files inside their own root folder (UserID/)
-	prefix := userId + "/"
+	prefix := userID + "/"
 	if cleanPath != "" {
 		prefix += cleanPath + "/"
 	}
@@ -304,7 +344,7 @@ func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest)
 			Name:        name,
 			IsDirectory: isDir,
 			Size:        object.Size,
-			Path:        strings.TrimPrefix(object.Key, userId+"/"), // Path without UserID
+			Path:        strings.TrimPrefix(object.Key, userID+"/"), // Path without UserID
 		})
 	}
 
@@ -319,22 +359,18 @@ func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRe
 		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
 	}
 	// Validate the token and get the user ID
-	valResponse, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{
-		Token: req.GetToken(),
-	})
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 	if err != nil {
 		log.Printf("Error validating token:%v", err)
-		return nil, status.Errorf(codes.Unauthenticated, "No token present:%v", err)
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
-
-	userId := valResponse.GetUserId()
 
 	// Clean the paths
 	oldCleanPath := strings.Trim(path.Clean("/"+req.GetOldPath()), "/")
 	newCleanPath := strings.Trim(path.Clean("/"+req.GetNewPath()), "/")
 
-	oldPrefix := userId + "/" + oldCleanPath + "/"
-	newPrefix := userId + "/" + newCleanPath + "/"
+	oldPrefix := userID + "/" + oldCleanPath + "/"
+	newPrefix := userID + "/" + newCleanPath + "/"
 
 	// If the old and new prefixes are the same, there's nothing to rename
 	if oldPrefix == newPrefix {
@@ -370,7 +406,7 @@ func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRe
 	}
 
 	// Update the folder metadata in MongoDB
-	userObjID, err := primitive.ObjectIDFromHex(userId)
+	userObjID, err := primitive.ObjectIDFromHex(userID)
 	if err == nil {
 		// Find only the folders that match this old prefix
 		filter := bson.M{
@@ -410,17 +446,14 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 	}
 
 	// Validate token
-	valResponse, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{
-		Token: req.GetToken(),
-	})
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 	if err != nil {
-		return nil, status.Errorf(codes.Unauthenticated, "No token present:%v", err)
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
-	userId := valResponse.GetUserId()
 
 	// Format paths
 	oldCleanPath := strings.Trim(path.Clean("/"+req.GetOldPath()), "/")
-	oldKey := userId + "/" + oldCleanPath
+	oldKey := userID + "/" + oldCleanPath
 
 	// Get the directory of the old file, and append the new name
 	dir := path.Dir(oldCleanPath)
@@ -439,7 +472,7 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 		return nil, status.Error(codes.InvalidArgument, "file type not allowed")
 	}
 
-	newKey := userId + "/"
+	newKey := userID + "/"
 	if dir != "." {
 		newKey += dir + "/"
 	}
@@ -465,7 +498,7 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 	}
 
 	// Update MongoDB
-	userObjID, err := primitive.ObjectIDFromHex(userId)
+	userObjID, err := primitive.ObjectIDFromHex(userID)
 	if err == nil {
 		filter := bson.M{"owner": userObjID, "path": oldKey}
 		update := bson.M{"$set": bson.M{"path": newKey, "name": newName}}
@@ -482,15 +515,12 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 
 func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.StorageService_DownloadFileServer) error {
 	// Validate token
-	valResp, err := s.UserClient.ValidateToken(stream.Context(), &userpb.ValidateTokenRequest{
-		Token: req.GetToken(),
-	})
-	if err != nil || valResp.GetUserId() == "" {
+	userID, err := s.validateTokenWithFallback(stream.Context(), req.GetToken())
+	if err != nil {
 		log.Printf("download: invalid token: %v", err)
 		return status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 
-	userID := valResp.GetUserId()
 	ownerID, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
 		return status.Error(codes.Unauthenticated, "invalid user id in token")
@@ -587,14 +617,11 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 
 func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMetadataRequest) (*pb.FileMetaData, error) {
 	// Validate token
-	valResp, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{
-		Token: req.GetToken(),
-	})
-	if err != nil || valResp.GetUserId() == "" {
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
+	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 
-	userID := valResp.GetUserId()
 	ownerID, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid user id in token")

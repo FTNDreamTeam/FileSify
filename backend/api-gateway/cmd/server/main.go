@@ -75,7 +75,12 @@ func (s *server) RenameFile(ctx context.Context, request *storagepb.RenameFileRe
 }
 
 func (s *server) ListNotifications(ctx context.Context, request *notificationpb.ListNotificationsRequest) (*notificationpb.ListNotificationsResponse, error) {
-	return s.notificationClient.ListNotifications(ctx, request)
+	resp, err := s.notificationClient.ListNotifications(ctx, request)
+	if err != nil {
+		log.Printf("fallback: notification-service unavailable, returning empty list (reason=%v)", err)
+		return &notificationpb.ListNotificationsResponse{}, nil
+	}
+	return resp, nil
 }
 
 func (s *server) ListExpansionReq(ctx context.Context, request *userpb.ListExpansionReqRequest) (*userpb.ListExpansionReqResponse, error) {

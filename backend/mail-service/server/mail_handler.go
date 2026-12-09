@@ -8,8 +8,8 @@ import (
 	userpb "gen/user-service-gen"
 	"html/template"
 	"log"
+	"mailService/config"
 	"net/smtp"
-	"os"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -139,11 +139,11 @@ const resetPasswordTemplate = `
 
 type MailServer struct {
 	mailpb.UnimplementedMailServiceServer
-	userClient userpb.UserServiceClient
+	configs config.Config
 }
 
-func NewMailServer(userClient userpb.UserServiceClient) *MailServer {
-	return &MailServer{userClient: userClient}
+func NewMailServer() *MailServer {
+	return &MailServer{configs: config.LoadConfigs()}
 }
 
 type EmailPayload struct {
@@ -173,7 +173,10 @@ type ResetPasswordTemplateData struct {
 }
 
 func SendMail(ctx context.Context, payload EmailPayload) error {
-	smtpAddress := os.Getenv("SMTP_ADDRESS")
+
+	configs := config.LoadConfigs()
+
+	smtpAddress := configs.SMTP_HOST + ":" + configs.SMTP_PORT
 	if smtpAddress == "" {
 		smtpAddress = "mailhog:1025"
 	}
@@ -212,7 +215,7 @@ func (s *MailServer) SendVerification(ctx context.Context, req *userpb.SendVerif
 		Subject: "Verify Mail",
 	}
 
-	from := "noreply@filesify.com"
+	from := s.configs.SMTP_FROM
 	to := []string{req.GetEmail()}
 
 	var rawMessage bytes.Buffer
@@ -257,12 +260,12 @@ func (s *MailServer) SendMagicLink(ctx context.Context, req *userpb.SendMagicLin
 		return nil, status.Errorf(codes.Internal, "failed to inject template data: %v", err)
 	}
 
-	smtpAddress := os.Getenv("SMTP_ADDRESS")
+	smtpAddress := s.configs.SMTP_HOST + ":" + s.configs.SMTP_PORT
 	if smtpAddress == "" {
 		smtpAddress = "mailhog:1025"
 	}
 
-	from := "noreply@filesify.com"
+	from := s.configs.SMTP_FROM
 	to := req.GetEmail()
 
 	var rawMessage bytes.Buffer
@@ -312,7 +315,7 @@ func (s *MailServer) SendTwoFactor(ctx context.Context, req *userpb.SendTwoFacto
 	}
 
 	to := []string{req.GetEmail()}
-	from := "noreply@filesify.com"
+	from := s.configs.SMTP_FROM
 
 	var rawMessage bytes.Buffer
 	fmt.Fprintf(&rawMessage, "From: %s\r\n", from)
@@ -356,12 +359,12 @@ func (s *MailServer) SendResetLink(ctx context.Context, req *userpb.SendResetLin
 		return nil, status.Errorf(codes.Internal, "failed to inject template data: %v", err)
 	}
 
-	smtpAddress := os.Getenv("SMTP_ADDRESS")
+	smtpAddress := s.configs.SMTP_HOST + ":" + s.configs.SMTP_PORT
 	if smtpAddress == "" {
 		smtpAddress = "mailhog:1025"
 	}
 
-	from := "noreply@filesify.com"
+	from := s.configs.SMTP_FROM
 	to := req.GetEmail()
 
 	var rawMessage bytes.Buffer

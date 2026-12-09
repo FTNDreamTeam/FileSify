@@ -4,12 +4,13 @@ go 1.27.4
 
 require (
 	gen v0.0.1
-	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0
 	golang.org/x/time v0.16.0
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
+	pkg/rpcclient v0.0.1
+	pkg/tlsutil v0.0.1
 )
 
 require (
@@ -31,4 +32,6 @@ tool (
 
 replace gen => ../gen
 
-replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
+replace pkg/rpcclient => ../pkg/rpcclient
+
+replace pkg/tlsutil => ../pkg/tlsutil

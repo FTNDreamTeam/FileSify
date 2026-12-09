@@ -4,14 +4,15 @@ import (
 	"context"
 	"log"
 	"net"
-	"os"
 	"time"
 
 	pb "gen/data-storage-service-gen"
 	userpb "gen/user-service-gen"
 
+	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/config"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/server"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/storage"
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient"
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
@@ -22,12 +23,7 @@ import (
 func main() {
 
 	// Silo Storage Setup
-	endpoint := os.Getenv("SILO_ENDPOINT")
-	accessKey := os.Getenv("MINIO_ROOT_USER")
-	secretKey := os.Getenv("MINIO_ROOT_PASSWORD")
-	userServicePort := os.Getenv("USER_SERVICE_PORT")
-	mongoUri := os.Getenv("METADATA_URI")
-	metaDBName := os.Getenv("META_DB")
+	configs := config.LoadConfigs()
 
 	var store *storage.SiloStore
 	var err error
@@ -37,19 +33,27 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
+	dialService := func(target string) *grpc.ClientConn {
+		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
+			Target:    target,
+			EnableTLS: configs.ENABLE_TLS,
+			CertFile:  configs.TLS_CERT_PATH,
+			KeyFile:   configs.TLS_KEY_PATH,
+			CAFile:    configs.TLS_CA_PATH,
+		})
+		if err != nil {
+			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
+		}
+		return conn
+	}
+
 	// Secured client connection to user-service
-	userCreds, err := tlsutil.GetClientCreds("user-service")
-	if err != nil {
-		log.Fatalf("Failed to load client creds: %v", err)
-	}
-	userConn, err := grpc.NewClient("user-service:"+userServicePort, grpc.WithTransportCredentials(userCreds))
-	if err != nil {
-		log.Fatalf("Failed to dial user-service: %v", err)
-	}
+	userConn := dialService("user-service:" + configs.USER_SERVICE_PORT)
+	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	//Metadata DB
-	mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoUri))
+	mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(configs.METADATA_URI))
 
 	if err != nil {
 		log.Fatalf("Failed to initialize mongo:%v", err)
@@ -59,12 +63,12 @@ func main() {
 		log.Fatalf("Failed to ping Mongo:%v", err)
 	}
 
-	fileMetaColl := mongoClient.Database(metaDBName).Collection("file_meta")
-	folderMetaColl := mongoClient.Database(metaDBName).Collection("folder_meta")
+	fileMetaColl := mongoClient.Database(configs.META_DB).Collection("file_meta")
+	folderMetaColl := mongoClient.Database(configs.META_DB).Collection("folder_meta")
 
 	// Keep trying to connect to Silo until successful
 	for {
-		store, err = storage.NewSiloStore(endpoint, accessKey, secretKey, false)
+		store, err = storage.NewSiloStore(configs.SILO_ENDPOINT, configs.MINIO_ROOT_USER, configs.MINIO_ROOT_PASSWORD, false)
 		if err == nil {
 			ctx := context.Background()
 			err = store.CreateBucket(ctx, "filesify")
@@ -79,7 +83,7 @@ func main() {
 	log.Println("Successfully connected to Silo!")
 
 	// gRPC Server Setup
-	port := os.Getenv("STORAGE_PORT")
+	port := configs.STORAGE_PORT
 
 	// Keep trying to bind to the port until successful
 	var lis net.Listener

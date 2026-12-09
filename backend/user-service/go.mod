@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	gen v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-00010101000000-000000000000
+	github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient v0.0.1
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/redis/go-redis/v9 v9.23.0
 	go.mongodb.org/mongo-driver v1.17.10
@@ -35,3 +36,5 @@ require (
 replace gen => ../gen
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient

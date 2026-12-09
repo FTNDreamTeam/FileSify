@@ -9,8 +9,6 @@ services:
     ports:
       - "${GATEWAY_PORT}:${GATEWAY_PORT}"
       - "${UI_PORT}:${UI_PORT}"
-    volumes:
-      - ./certs:/app/certs:ro
     depends_on:
       - user-service
     networks:
@@ -27,7 +25,6 @@ services:
     user: "1000:1000"
     volumes:
       - ./user-service/logs:/app/logs
-      - ./certs:/app/certs:ro
     logging:
         driver: json-file
         options:
@@ -79,8 +76,6 @@ services:
     container_name: filesify-storage
     env_file:
       - ./data-storage-service/.env
-    volumes:
-      - ./certs:/app/certs:ro
     depends_on:
       silo:
         condition: service_healthy
@@ -114,8 +109,6 @@ services:
     container_name: mail-service
     env_file:
       - ./mail-service/.env
-    volumes:
-      - ./certs:/app/certs:ro
     networks:
       - mail-network
     depends_on:
@@ -153,8 +146,6 @@ services:
       dockerfile: ./notification-service/Dockerfile
     env_file:
       - ./notification-service/.env
-    volumes:
-      - ./certs:/app/certs:ro
     networks:
       - user-network
     depends_on:

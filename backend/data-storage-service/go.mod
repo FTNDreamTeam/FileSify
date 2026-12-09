@@ -1,10 +1,11 @@
 module github.com/FTNDreamTeam/FileSify/backend/data-storage-service
 
-go 1.27.3
+go 1.27.4
 
 require (
 	gen v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0
+	github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient v0.0.1
 	github.com/minio/minio-go/v7 v7.4.1
 	go.mongodb.org/mongo-driver v1.17.10
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
@@ -43,3 +44,5 @@ require (
 replace gen => ../gen
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient

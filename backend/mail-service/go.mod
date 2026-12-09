@@ -1,6 +1,6 @@
 module mailService
 
-go 1.27.3
+go 1.27.4
 
 require (
 	gen v0.0.0-00010101000000-000000000000
@@ -20,3 +20,5 @@ require (
 replace gen => ../gen
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient

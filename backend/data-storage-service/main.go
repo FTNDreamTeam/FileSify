@@ -35,11 +35,16 @@ func main() {
 
 	dialService := func(target string) *grpc.ClientConn {
 		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
-			Target:    target,
-			EnableTLS: configs.ENABLE_TLS,
-			CertFile:  configs.TLS_CERT_PATH,
-			KeyFile:   configs.TLS_KEY_PATH,
-			CAFile:    configs.TLS_CA_PATH,
+			Target:             target,
+			EnableTLS:          configs.ENABLE_TLS,
+			CertFile:           configs.TLS_CERT_PATH,
+			KeyFile:            configs.TLS_KEY_PATH,
+			CAFile:             configs.TLS_CA_PATH,
+			CBDisabled:         false,
+			CBMaxRequests:      configs.CB_MAX_REQUESTS,
+			CBInterval:         configs.CB_INTERVAL,
+			CBTimeout:          configs.CB_TIMEOUT,
+			CBFailureThreshold: configs.CB_FAILURE_THRESHOLD,
 		})
 		if err != nil {
 			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)

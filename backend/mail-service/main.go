@@ -5,7 +5,6 @@ import (
 	"mailService/config"
 	"mailService/server"
 	"net"
-	"os"
 
 	mailpb "gen/mail-service"
 
@@ -20,7 +19,7 @@ func main() {
 
 	lis, err := net.Listen("tcp", ":"+configs.PORT)
 	if err != nil {
-		log.Fatalf("Failed to listen on port %s: %v", os.Getenv("PORT"), err)
+		log.Fatalf("Failed to listen on port %s: %v", configs.PORT, err)
 	}
 
 	// Secured server connection

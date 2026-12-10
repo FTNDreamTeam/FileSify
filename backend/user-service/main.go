@@ -36,11 +36,11 @@ func main() {
 
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoUri))
 	if err != nil {
-		log.Printf("Failed to initialize MongoDB client: %v", err)
+		log.Fatalf("Failed to initialize MongoDB client: %v", err)
 	}
 
 	if err := client.Ping(ctx, nil); err != nil {
-		log.Printf("Failed to ping MongoDB: %v", err)
+		log.Fatalf("Failed to ping MongoDB: %v", err)
 	}
 
 	userCollection := client.Database("users_metadata").Collection("users")
@@ -67,11 +67,16 @@ func main() {
 
 	dialService := func(target string) *grpc.ClientConn {
 		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
-			Target:    target,
-			EnableTLS: configs.ENABLE_TLS,
-			CertFile:  configs.TLS_CERT_PATH,
-			KeyFile:   configs.TLS_KEY_PATH,
-			CAFile:    configs.TLS_CA_PATH,
+			Target:             target,
+			EnableTLS:          configs.ENABLE_TLS,
+			CertFile:           configs.TLS_CERT_PATH,
+			KeyFile:            configs.TLS_KEY_PATH,
+			CAFile:             configs.TLS_CA_PATH,
+			CBDisabled:         false,
+			CBMaxRequests:      configs.CB_MAX_REQUESTS,
+			CBInterval:         configs.CB_INTERVAL,
+			CBTimeout:          configs.CB_TIMEOUT,
+			CBFailureThreshold: configs.CB_FAILURE_THRESHOLD,
 		})
 		if err != nil {
 			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
@@ -112,6 +117,6 @@ func main() {
 	reflection.Register(grpcServer)
 
 	if err := grpcServer.Serve(lis); err != nil {
-		log.Printf("Failed to serve gRPC: %v", err)
+		log.Fatalf("Failed to serve gRPC: %v", err)
 	}
 }

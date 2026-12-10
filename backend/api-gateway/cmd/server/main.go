@@ -6,15 +6,15 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/middleware"
-	httpTransport "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/transport/http"
-
 	storagepb "gen/data-storage-service-gen"
 	pb "gen/gateway"
 	notificationpb "gen/notification-service-gen"
 	userpb "gen/user-service-gen"
 	rpcclient "pkg/rpcclient"
 	tlsutil "pkg/tlsutil"
+
+	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/middleware"
+	httpTransport "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/transport/http"
 
 	config "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/config"
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
@@ -120,13 +120,18 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
-	dialService := func(target string) *grpc.ClientConn {
+	dialService := func(target string, cbDisabled bool) *grpc.ClientConn {
 		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
-			Target:    target,
-			EnableTLS: configs.ENABLE_TLS,
-			CertFile:  configs.TLS_CERT_PATH,
-			KeyFile:   configs.TLS_KEY_PATH,
-			CAFile:    configs.TLS_CA_PATH,
+			Target:             target,
+			EnableTLS:          configs.ENABLE_TLS,
+			CertFile:           configs.TLS_CERT_PATH,
+			KeyFile:            configs.TLS_KEY_PATH,
+			CAFile:             configs.TLS_CA_PATH,
+			CBMaxRequests:      configs.CB_MAX_REQUESTS,
+			CBInterval:         configs.CB_INTERVAL,
+			CBTimeout:          configs.CB_TIMEOUT,
+			CBFailureThreshold: configs.CB_FAILURE_THRESHOLD,
+			CBDisabled:         cbDisabled,
 		})
 		if err != nil {
 			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
@@ -135,17 +140,17 @@ func main() {
 	}
 
 	// Dial user-service
-	userConn := dialService("user-service:" + configs.USER_SERVICE_PORT)
+	userConn := dialService("user-service:"+configs.USER_SERVICE_PORT, false)
 	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Secured client Data Storage Service
-	storageConn := dialService("data-storage-service:" + configs.STORAGE_PORT)
+	storageConn := dialService("data-storage-service:"+configs.STORAGE_PORT, false)
 	defer storageConn.Close()
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
 	// Secured client Notification Service
-	notificationConn := dialService("notification-service:" + configs.NOTIFICATION_PORT)
+	notificationConn := dialService("notification-service:"+configs.NOTIFICATION_PORT, false)
 	defer notificationConn.Close()
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
@@ -167,7 +172,7 @@ func main() {
 	}()
 
 	// Secured gRPC-Gateway
-	gwConn := dialService("api-gateway:" + configs.GATEWAY_PORT)
+	gwConn := dialService("api-gateway:"+configs.GATEWAY_PORT, true)
 	defer gwConn.Close()
 
 	gwmux := runtime.NewServeMux()

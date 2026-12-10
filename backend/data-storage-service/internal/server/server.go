@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"log"
 	"math"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/cache"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/db"
+	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/search"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/storage"
 	"github.com/minio/minio-go/v7"
 	"go.mongodb.org/mongo-driver/bson"
@@ -31,45 +33,43 @@ import (
 
 type StorageServer struct {
 	pb.UnimplementedStorageServiceServer
-	Store      storage.ObjectStore
-	UserClient userpb.UserServiceClient
-	FileMeta   *mongo.Collection
-	FolderMeta *mongo.Collection
-	tokenCache *cache.Cache
-	quotaCache *cache.QuotaCache
+	Store        storage.ObjectStore
+	UserClient   userpb.UserServiceClient
+	FileMeta     *mongo.Collection
+	FolderMeta   *mongo.Collection
+	SearchClient *search.Client
+	tokenCache   *cache.Cache
+	quotaCache   *cache.QuotaCache
 }
 
-func NewStorageServer(store storage.ObjectStore, userClient userpb.UserServiceClient, fileMeta *mongo.Collection, folderMeta *mongo.Collection) *StorageServer {
-	return &StorageServer{Store: store, UserClient: userClient, FileMeta: fileMeta, FolderMeta: folderMeta, tokenCache: cache.New(60 * time.Second), quotaCache: cache.NewQuotaCache(60 * time.Second)}
+func NewStorageServer(store storage.ObjectStore, userClient userpb.UserServiceClient, fileMeta *mongo.Collection, folderMeta *mongo.Collection, searchClient *search.Client) *StorageServer {
+	return &StorageServer{
+		Store:        store,
+		UserClient:   userClient,
+		FileMeta:     fileMeta,
+		FolderMeta:   folderMeta,
+		SearchClient: searchClient,
+		tokenCache:   cache.New(60 * time.Second),
+		quotaCache:   cache.NewQuotaCache(60 * time.Second),
+	}
 }
 
-// validateTokenWithFallback validates a token via user-service, falling back
-// to a short-lived in-memory cache when user-service is unreachable.
-// Cached entries expire after 60s.
 func (s *StorageServer) validateTokenWithFallback(ctx context.Context, token string) (string, error) {
-	// 1. Try user-service
 	valResp, err := s.UserClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{Token: token})
 	if err == nil && valResp.GetUserId() != "" {
 		s.tokenCache.Set(token, valResp.GetUserId())
 		return valResp.GetUserId(), nil
 	}
 
-	// 2. Fallback: cached value if fresh
 	if userID, ok := s.tokenCache.Get(token); ok {
 		log.Printf("fallback: using cached token user=%s (reason=%v)", userID, err)
 		return userID, nil
 	}
 
-	// 3. No cache → clean error
 	return "", status.Error(codes.Unauthenticated, "authentication service unavailable")
 }
 
-// getQuotaWithFallback returns the user's remaining quota (in MB), falling
-// back to the last-known cached value when user-service is unreachable.
-// If both fail, returns MaxInt32 to allow the upload optimistically
-// the per-upload size limit and rate limiter still apply.
 func (s *StorageServer) getQuotaWithFallback(ctx context.Context, userID string) int32 {
-	// Try user-service
 	resp, err := s.UserClient.CheckStorageQuota(ctx, &pb.CheckStorageQuotaRequest{UserId: userID})
 	if err == nil {
 		quota := resp.GetQuota()
@@ -77,13 +77,11 @@ func (s *StorageServer) getQuotaWithFallback(ctx context.Context, userID string)
 		return quota
 	}
 
-	// Fallback: cached quota (bounded 60s staleness)
 	if quota, ok := s.quotaCache.Get(userID); ok {
 		log.Printf("fallback: using cached quota=%d for user=%s (reason=%v)", quota, userID, err)
 		return quota
 	}
 
-	// Fallback: optimistic (no cache — allow but log the risk)
 	log.Printf("fallback: no cached quota, allowing upload optimistically for user=%s (reason=%v)", userID, err)
 	return math.MaxInt32
 }
@@ -105,32 +103,27 @@ func (s *StorageServer) CreateFolder(ctx context.Context, req *pb.CreateFolderRe
 	}
 
 	if req.GetToken() != "" {
-		//Checks if request has token
-		//If it does it means it is a user created folder
 		userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 		if err != nil {
 			log.Printf("Error validating token:%v", err)
 			return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 		}
-		finalPath := userID + "/" + folderPath // Folders in Silo must end with a slash
+		finalPath := userID + "/" + folderPath
 		folderPath = finalPath
 
 		fileMeta.Owner, err = primitive.ObjectIDFromHex(userID)
 		if err != nil {
 			log.Printf("Couldn't create ObjectID from string:%v", err)
 		}
-
 	}
-	//If it doesn't it means it is a root folder created after verification
-	_, err := s.FolderMeta.InsertOne(ctx, fileMeta) //Insert metadata in Mongo
+
+	_, err := s.FolderMeta.InsertOne(ctx, fileMeta)
 
 	if err != nil {
 		log.Printf("Couldn't save metadata to MongoDB:%v", err)
 	}
 
-	// Create a 0-byte object
 	emptyReader := bytes.NewReader([]byte{})
-
 	err = s.Store.Put(ctx, "filesify", folderPath, emptyReader, 0, "application/x-directory")
 	if err != nil {
 		log.Printf("Create folder error: %v", err)
@@ -139,40 +132,46 @@ func (s *StorageServer) CreateFolder(ctx context.Context, req *pb.CreateFolderRe
 
 	log.Printf("Successfully created folder: %s", folderPath)
 
+	if s.SearchClient != nil {
+		doc := search.FromFolderMeta(&fileMeta) // Pass pointer
+		if err := s.SearchClient.IndexDocument(ctx, doc); err != nil {
+			log.Printf("WARN: failed to index folder %s: %v", fileMeta.ID.Hex(), err)
+		}
+	}
+
 	return &pb.CreateFolderResponse{}, nil
 }
 
 func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) error {
-	firstReq, err := stream.Recv() //Receive data through the stream
+	firstReq, err := stream.Recv()
 	if err != nil {
 		return status.Errorf(codes.InvalidArgument, "Failed to receive metadata: %v", err)
 	}
 
-	meta := firstReq.GetMetadata() //Get the metadata from stream
+	meta := firstReq.GetMetadata()
 	if meta == nil {
 		return status.Errorf(codes.InvalidArgument, "First message must contain file metadata: %v", err)
 	}
 
 	remainingQuota := s.getQuotaWithFallback(stream.Context(), meta.GetUserId())
 	if remainingQuota <= 0 {
-		log.Printf("Remaining storage quota:%d", remainingQuota)
 		return status.Error(codes.InvalidArgument, "There is no remaining storage quota")
 	}
 
-	safeUserID := path.Base(meta.GetUserId())                                     //Determine users root folder
-	cleanSubFolder := strings.Trim(path.Clean("/"+meta.GetPath()), "/")           //Determine path to the file
-	objectKey := path.Join(safeUserID, cleanSubFolder, path.Base(meta.GetName())) //Make object key
+	safeUserID := path.Base(meta.GetUserId())
+	cleanSubFolder := strings.Trim(path.Clean("/"+meta.GetPath()), "/")
+	objectKey := path.Join(safeUserID, cleanSubFolder, path.Base(meta.GetName()))
 
 	contentType := meta.GetMimeType()
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
 
-	pipeReader, pipeWriter := io.Pipe() //Make reader and writer for stream and writing to object store
-	uploadErrCh := make(chan error, 1)  //Error channel for eventual errors in read/write
+	pipeReader, pipeWriter := io.Pipe()
+	uploadErrCh := make(chan error, 1)
 
 	go func() {
-		putErr := s.Store.Put( //Store the metadata in object store
+		putErr := s.Store.Put(
 			stream.Context(),
 			"filesify",
 			objectKey,
@@ -193,7 +192,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 
 	var totalBytes int32
 	for {
-		req, err := stream.Recv() //Begin receiveing through stream
+		req, err := stream.Recv()
 		if err == io.EOF {
 			pipeWriter.Close()
 			break
@@ -208,7 +207,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 			continue
 		}
 
-		chunk := req.GetContent() //Get part of file through stream
+		chunk := req.GetContent()
 		if len(chunk) > 0 {
 			n, writeErr := multiWriter.Write(chunk)
 			if writeErr != nil {
@@ -235,7 +234,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 
 	var existingFile db.FileMeta
 	err = s.FileMeta.FindOne(stream.Context(), bson.M{"path": objectKey}).Decode(&existingFile)
-	if err != nil || err == mongo.ErrNoDocuments {
+	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
 		log.Printf("Error looking for existing files in metadb:%v", err)
 	}
 
@@ -248,6 +247,8 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		}
 		return status.Error(codes.InvalidArgument, "The file is larger than the remaining storage quota")
 	}
+
+	var indexedDoc search.FileDocument
 	if existingFile.Size >= 1 {
 		_, err = s.FileMeta.UpdateByID(stream.Context(), existingFile.ID,
 			bson.M{
@@ -257,15 +258,35 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 					"time": primitive.Timestamp{},
 				},
 			})
+		if err != nil {
+			log.Printf("WARN: mongo update existing file failed: %v", err)
+		}
+		existingFile.Size = existingFile.Size + megaBytes
+		indexedDoc = search.FromFileMeta(&existingFile) // Pass pointer
 	} else {
-		_, err = s.FileMeta.InsertOne(stream.Context(), db.FileMeta{
+		newMeta := db.FileMeta{
 			Name:  meta.GetName(),
 			Date:  *meta.GetDateCreatedAt(),
 			Time:  primitive.Timestamp{},
 			Owner: metaUserId,
 			Path:  objectKey,
 			Size:  megaBytes,
-		})
+		}
+		res, err := s.FileMeta.InsertOne(stream.Context(), newMeta)
+		if err != nil {
+			log.Printf("WARN: mongo insert file failed: %v", err)
+		} else {
+			if oid, ok := res.InsertedID.(primitive.ObjectID); ok {
+				newMeta.ID = oid
+			}
+		}
+		indexedDoc = search.FromFileMeta(&newMeta) // Pass pointer
+	}
+
+	if s.SearchClient != nil && indexedDoc.ID != "" {
+		if err := s.SearchClient.IndexDocument(stream.Context(), indexedDoc); err != nil {
+			log.Printf("WARN: failed to index file %s: %v", indexedDoc.ID, err)
+		}
 	}
 
 	_, quotaErr := s.UserClient.ChangeUsedQuota(stream.Context(), &pb.ChangeQuotaRequest{
@@ -273,11 +294,9 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		UserId: meta.GetUserId(),
 	})
 	if quotaErr != nil {
-		// File is already saved in Silo. Don't fail the upload because of possible retry
 		log.Printf("fallback: failed to update used quota, file saved anyway (reason=%v)", quotaErr)
 	}
 
-	// Keep the local quota cache in sync
 	if userID := meta.GetUserId(); userID != "" {
 		if currentQuota, ok := s.quotaCache.Get(userID); ok {
 			s.quotaCache.Set(userID, currentQuota-megaBytes)
@@ -287,72 +306,57 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 	return stream.SendAndClose(&pb.UploadFileResponse{})
 }
 
-// ListFiles lists the contents of a directory for a specific user.
 func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest) (*pb.ListFilesResponse, error) {
-	// Ensure the user sent a token
 	if req.GetToken() == "" {
 		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
 	}
-	// Validate the token and get the user ID
 	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 	if err != nil {
 		log.Printf("Error validating token:%v", err)
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 
-	// Clean the request path and prepend the user ID to ensure users can only access their own files
 	requestPath := req.GetPath()
-	// UserID/path/
 	cleanPath := strings.Trim(path.Clean("/"+requestPath), "/")
 
-	// Ensures users can only see files inside their own root folder (UserID/)
 	prefix := userID + "/"
 	if cleanPath != "" {
 		prefix += cleanPath + "/"
 	}
 
-	// "Recursive: false" means we only get the immediate files/folders, not sub-folders.
 	opts := minio.ListObjectsOptions{
 		Prefix:    prefix,
 		Recursive: false,
 	}
-	// Start reading from MinIO
 	objectCh := s.Store.ListObjects(ctx, "filesify", opts)
 	var files []*pb.FileInfo
 
-	//Loop through the channel one object at a time
 	for object := range objectCh {
 		if object.Err != nil {
 			log.Printf("Error listing object:%v", object.Err)
 			return nil, status.Errorf(codes.Internal, "failed to list files")
 		}
 
-		// Skip the folder itself
 		if object.Key == prefix {
 			continue
 		}
 
-		// Determine if the object is a directory or a file
 		isDir := object.ContentType == "application/x-directory" || strings.HasSuffix(object.Key, "/")
 
-		// Extract just the name insted of path
 		name := strings.TrimPrefix(object.Key, prefix)
 		name = strings.TrimSuffix(name, "/")
 
-		// Append to response list
 		files = append(files, &pb.FileInfo{
 			Name:        name,
 			IsDirectory: isDir,
 			Size:        object.Size,
-			Path:        strings.TrimPrefix(object.Key, userID+"/"), // Path without UserID
+			Path:        strings.TrimPrefix(object.Key, userID+"/"),
 		})
 	}
 
 	return &pb.ListFilesResponse{Files: files}, nil
-
 }
 
-// RenameFolder renames a folder (and all its contents) for a specific user.
 func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRequest) (*pb.RenameFolderResponse, error) {
 	// Ensure token is present
 	if req.GetToken() == "" {
@@ -376,20 +380,20 @@ func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRe
 	if oldPrefix == newPrefix {
 		return &pb.RenameFolderResponse{}, nil
 	}
-	// List all files inside the old folder recursively
+
+	// Move objects in Silo (MinIO)
 	opts := minio.ListObjectsOptions{
 		Prefix:    oldPrefix,
 		Recursive: true,
 	}
 
 	objectCh := s.Store.ListObjects(ctx, "filesify", opts)
-	// Iterate over the objects and copy them to the new folder, then delete the old ones
 	for object := range objectCh {
 		if object.Err != nil {
 			log.Printf("Error listing object:%v", object.Err)
 			return nil, status.Errorf(codes.Internal, "failed to list files")
 		}
-		// Calculate the new path for this specific file
+		// Calculate the new path for this specific object
 		newKey := strings.Replace(object.Key, oldPrefix, newPrefix, 1)
 		// Copy the file to the new path
 		err := s.Store.CopyObject(ctx, "filesify", newKey, "filesify", object.Key)
@@ -405,30 +409,72 @@ func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRe
 		}
 	}
 
-	// Update the folder metadata in MongoDB
+	// Update MongoDB and Elasticsearch Metadata
 	userObjID, err := primitive.ObjectIDFromHex(userID)
 	if err == nil {
-		// Find only the folders that match this old prefix
-		filter := bson.M{
+		// Update FolderMeta
+		folderFilter := bson.M{
 			"owner": userObjID,
 			"name":  bson.M{"$regex": "^" + oldPrefix},
 		}
 
-		cursor, err := s.FolderMeta.Find(ctx, filter)
+		folderCursor, err := s.FolderMeta.Find(ctx, folderFilter)
 		if err != nil {
 			log.Printf("Error finding folders to rename in Mongo: %v", err)
 		} else {
-			defer cursor.Close(ctx)
-			for cursor.Next(ctx) {
+			defer folderCursor.Close(ctx)
+			for folderCursor.Next(ctx) {
 				var folder db.FolderMeta
-				if err := cursor.Decode(&folder); err == nil {
+				if err := folderCursor.Decode(&folder); err == nil {
 					// Swap the old prefix for the new one
 					newPath := strings.Replace(folder.Path, oldPrefix, newPrefix, 1)
+
 					_, err = s.FolderMeta.UpdateByID(ctx, folder.ID, bson.M{
 						"$set": bson.M{"name": newPath},
 					})
 					if err != nil {
 						log.Printf("Error updating folder %s in Mongo: %v", folder.Path, err)
+					}
+
+					folder.Path = newPath
+					if s.SearchClient != nil {
+						if err := s.SearchClient.IndexDocument(ctx, search.FromFolderMeta(&folder)); err != nil {
+							log.Printf("WARN: failed to reindex folder %s: %v", folder.ID.Hex(), err)
+						}
+					}
+				}
+			}
+		}
+
+		// Update FileMeta
+		fileFilter := bson.M{
+			"owner": userObjID,
+			"path":  bson.M{"$regex": "^" + oldPrefix},
+		}
+
+		fileCursor, err := s.FileMeta.Find(ctx, fileFilter)
+		if err != nil {
+			log.Printf("Error finding files to rename in Mongo: %v", err)
+		} else {
+			defer fileCursor.Close(ctx)
+			for fileCursor.Next(ctx) {
+				var file db.FileMeta
+				if err := fileCursor.Decode(&file); err == nil {
+					// Swap the old prefix for the new one
+					newFilePath := strings.Replace(file.Path, oldPrefix, newPrefix, 1)
+
+					_, err = s.FileMeta.UpdateByID(ctx, file.ID, bson.M{
+						"$set": bson.M{"path": newFilePath},
+					})
+					if err != nil {
+						log.Printf("Error updating file %s in Mongo: %v", file.Path, err)
+					}
+
+					file.Path = newFilePath
+					if s.SearchClient != nil {
+						if err := s.SearchClient.IndexDocument(ctx, search.FromFileMeta(&file)); err != nil {
+							log.Printf("WARN: failed to reindex file %s: %v", file.ID.Hex(), err)
+						}
 					}
 				}
 			}
@@ -436,26 +482,21 @@ func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRe
 	}
 
 	return &pb.RenameFolderResponse{}, nil
-
 }
 
-// RenameFile renames a single file for a specific user.
 func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileRequest) (*pb.RenameFileResponse, error) {
 	if req.GetToken() == "" {
 		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
 	}
 
-	// Validate token
 	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 
-	// Format paths
 	oldCleanPath := strings.Trim(path.Clean("/"+req.GetOldPath()), "/")
 	oldKey := userID + "/" + oldCleanPath
 
-	// Get the directory of the old file, and append the new name
 	dir := path.Dir(oldCleanPath)
 	newName := path.Base(req.GetNewName())
 
@@ -478,26 +519,22 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 	}
 	newKey += newName
 
-	// If old and new are the same, do nothing
 	if oldKey == newKey {
 		return &pb.RenameFileResponse{}, nil
 	}
 
-	// Copy the file in MinIO
 	err = s.Store.CopyObject(ctx, "filesify", newKey, "filesify", oldKey)
 	if err != nil {
 		log.Printf("Error copying file: %v", err)
 		return nil, status.Errorf(codes.Internal, "failed to copy file")
 	}
 
-	// Delete the old file in MinIO
 	err = s.Store.Delete(ctx, "filesify", oldKey)
 	if err != nil {
 		log.Printf("Error deleting old file: %v", err)
 		return nil, status.Errorf(codes.Internal, "failed to delete old file")
 	}
 
-	// Update MongoDB
 	userObjID, err := primitive.ObjectIDFromHex(userID)
 	if err == nil {
 		filter := bson.M{"owner": userObjID, "path": oldKey}
@@ -507,14 +544,21 @@ func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileReques
 		if err != nil {
 			log.Printf("Warning: Failed to update file metadata in Mongo: %v", err)
 		}
+		if s.SearchClient != nil {
+			var meta db.FileMeta
+			if err := s.FileMeta.FindOne(ctx, bson.M{"path": newKey}).Decode(&meta); err == nil {
+				doc := search.FromFileMeta(&meta) // Pass pointer
+				if err := s.SearchClient.IndexDocument(ctx, doc); err != nil {
+					log.Printf("WARN: failed to reindex file %s: %v", meta.ID.Hex(), err)
+				}
+			}
+		}
 	}
 
 	return &pb.RenameFileResponse{}, nil
-
 }
 
 func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.StorageService_DownloadFileServer) error {
-	// Validate token
 	userID, err := s.validateTokenWithFallback(stream.Context(), req.GetToken())
 	if err != nil {
 		log.Printf("download: invalid token: %v", err)
@@ -531,20 +575,18 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 		return status.Error(codes.InvalidArgument, "path is required")
 	}
 
-	// Build Silo key
 	siloKey := userID + "/" + relPath
 	if strings.HasPrefix(relPath, userID+"/") {
 		siloKey = relPath
 	}
 
-	// Ownership check
 	var meta db.FileMeta
 	err = s.FileMeta.FindOne(stream.Context(), bson.M{
 		"path":  siloKey,
 		"owner": ownerID,
 	}).Decode(&meta)
 	if err != nil {
-		if err == mongo.ErrNoDocuments {
+		if errors.Is(err, mongo.ErrNoDocuments) {
 			log.Printf("download: not found or not owned path=%q user=%q", siloKey, userID)
 			return status.Error(codes.NotFound, "file not found")
 		}
@@ -552,7 +594,6 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 		return status.Error(codes.Internal, "metadata lookup failed")
 	}
 
-	// Stat Silo
 	info, err := s.Store.Stat(stream.Context(), "filesify", siloKey)
 	if err != nil {
 		log.Printf("download: stat failed key=%q: %v", siloKey, err)
@@ -567,7 +608,6 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 		mimeType = "application/octet-stream"
 	}
 
-	// Send metadata
 	if err := stream.Send(&pb.DownloadFileResponse{
 		Data: &pb.DownloadFileResponse_Metadata{
 			Metadata: &pb.FileMetaData{
@@ -583,7 +623,6 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 		return status.Error(codes.Internal, "failed to send metadata")
 	}
 
-	// Open and stream
 	obj, err := s.Store.Get(stream.Context(), "filesify", siloKey)
 	if err != nil {
 		log.Printf("download: get failed key=%q: %v", siloKey, err)
@@ -616,7 +655,6 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 }
 
 func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMetadataRequest) (*pb.FileMetaData, error) {
-	// Validate token
 	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
@@ -637,24 +675,21 @@ func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMeta
 		siloKey = relPath
 	}
 
-	// Look up
 	var meta db.FileMeta
 	err = s.FileMeta.FindOne(ctx, bson.M{
 		"path":  siloKey,
 		"owner": ownerID,
 	}).Decode(&meta)
 	if err != nil {
-		if err == mongo.ErrNoDocuments {
+		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, status.Error(codes.NotFound, "file not found")
 		}
 		log.Printf("metadata: DB lookup failed: %v", err)
 		return nil, status.Error(codes.Internal, "metadata lookup failed")
 	}
 
-	// Stat Silo for accurate size + content type
 	info, err := s.Store.Stat(ctx, "filesify", siloKey)
 	if err != nil {
-		// Silo missing but DB says it exists — log, fall back to DB size
 		log.Printf("metadata: Silo stat failed key=%q: %v", siloKey, err)
 		info.Size = int64(meta.Size)
 		info.ContentType = ""
@@ -668,7 +703,6 @@ func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMeta
 		mimeType = "application/octet-stream"
 	}
 
-	// Build response
 	return &pb.FileMetaData{
 		Id:            meta.ID.Hex(),
 		Name:          meta.Name,
@@ -679,4 +713,39 @@ func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMeta
 		DateCreatedAt: &meta.Date,
 		TimeCreatedAt: timestamppb.New(time.Unix(int64(meta.Time.T), 0)),
 	}, nil
+}
+
+func (s *StorageServer) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
+	if req.GetToken() == "" {
+		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
+	}
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
+	}
+	if s.SearchClient == nil {
+		return nil, status.Error(codes.Unavailable, "search backend not configured")
+	}
+
+	results, err := s.SearchClient.Search(ctx, userID, req.GetQuery(), int(req.GetLimit()))
+	if err != nil {
+		log.Printf("search failed user=%s q=%q: %v", userID, req.GetQuery(), err)
+		return nil, status.Error(codes.Internal, "search failed")
+	}
+
+	out := &pb.SearchResponse{Results: make([]*pb.SearchResult, 0, len(results))}
+	for _, r := range results {
+		out.Results = append(out.Results, &pb.SearchResult{
+			Id:          r.ID,
+			Name:        r.Name,
+			Path:        r.Path,
+			OwnerId:     r.OwnerID,
+			OwnerName:   r.OwnerName,
+			IsDirectory: r.IsDirectory,
+			SizeBytes:   r.SizeBytes,
+			MimeType:    r.MimeType,
+			CreatedAt:   timestamppb.New(r.CreatedAt),
+		})
+	}
+	return out, nil
 }

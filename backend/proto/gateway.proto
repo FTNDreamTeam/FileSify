@@ -129,4 +129,8 @@ service GatewayService {
       get: "/api/storage/file/metadata"
     };
   }
+
+  rpc Search(storage.v1.SearchRequest) returns (storage.v1.SearchResponse) {
+    option (google.api.http) = {get: "/api/storage/search"};
+  }
 }

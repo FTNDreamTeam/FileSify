@@ -1670,6 +1670,10 @@
 
         // Load folder contents
         async function load(dirPath, push = true) {
+            // Clear the search bar when navigating to a folder
+            const navSearch = document.getElementById('navSearchInput');
+            if (navSearch && navSearch.value !== '') navSearch.value = '';
+
             const token = localStorage.getItem('token');
             if (!token) { window.location.replace('login.html'); return; }
 
@@ -1724,6 +1728,74 @@
                 if (fileCountEl) fileCountEl.textContent = '—';
                 tbody.innerHTML =
                     `<tr><td colspan="5" class="text-danger p-3">Failed to load files: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        // ---------- SEARCH FUNCTIONALITY ----------
+        const searchInput = document.getElementById('navSearchInput');
+        let searchTimeout = null;
+
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+
+                // Clear previous timer
+                if (searchTimeout) clearTimeout(searchTimeout);
+
+                // If empty, reload the normal folder view
+                if (query === '') {
+                    load(currentFolderPath, false);
+                    return;
+                }
+
+                // Wait 300ms after user stops typing to hit the API
+                searchTimeout = setTimeout(() => performSearch(query), 300);
+            });
+        }
+
+        async function performSearch(query) {
+            const token = localStorage.getItem('token');
+            if (!token) return;
+
+            // Show loading state
+            tbody.innerHTML = `<tr><td colspan="5" class="text-soft p-3">Searching for "${escapeHtml(query)}"...</td></tr>`;
+            if (fileCountEl) fileCountEl.textContent = 'Searching...';
+
+            try {
+                const res = await fetch(`/api/storage/search?query=${encodeURIComponent(query)}&token=${token}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const data = await res.json();
+                const results = data.results || [];
+
+                // Update the item count
+                if (fileCountEl) {
+                    fileCountEl.textContent = results.length === 0
+                        ? 'No matches'
+                        : results.length + ' match' + (results.length === 1 ? '' : 'es');
+                }
+
+                tbody.innerHTML = '';
+
+                if (results.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-soft p-3">No files or folders found matching "${escapeHtml(query)}".</td></tr>`;
+                    return;
+                }
+
+                // Map the Elasticsearch results to the format the `row` function expects
+                results.forEach(item => {
+                    const mappedFile = {
+                        name: item.name,
+                        path: item.path,
+                        isDirectory: item.isDirectory,
+                        // ES returns int64 as a string in JSON, so we parse it
+                        size: item.sizeBytes ? parseInt(item.sizeBytes, 10) : 0
+                    };
+                    tbody.appendChild(row(mappedFile));
+                });
+
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-danger p-3">Search failed: ${escapeHtml(err.message)}</td></tr>`;
             }
         }
 

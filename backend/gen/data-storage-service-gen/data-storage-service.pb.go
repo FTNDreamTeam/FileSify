@@ -1019,6 +1019,218 @@ func (x *GetFileMetadataRequest) GetToken() string {
 	return ""
 }
 
+type SearchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Token         *string                `protobuf:"bytes,2,opt,name=token,proto3,oneof" json:"token,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchRequest) Reset() {
+	*x = SearchRequest{}
+	mi := &file_data_storage_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchRequest) ProtoMessage() {}
+
+func (x *SearchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_data_storage_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
+func (*SearchRequest) Descriptor() ([]byte, []int) {
+	return file_data_storage_service_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SearchRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetToken() string {
+	if x != nil && x.Token != nil {
+		return *x.Token
+	}
+	return ""
+}
+
+func (x *SearchRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SearchResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	OwnerId       string                 `protobuf:"bytes,4,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,5,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
+	IsDirectory   bool                   `protobuf:"varint,6,opt,name=is_directory,json=isDirectory,proto3" json:"is_directory,omitempty"`
+	SizeBytes     int64                  `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	MimeType      string                 `protobuf:"bytes,8,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchResult) Reset() {
+	*x = SearchResult{}
+	mi := &file_data_storage_service_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchResult) ProtoMessage() {}
+
+func (x *SearchResult) ProtoReflect() protoreflect.Message {
+	mi := &file_data_storage_service_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchResult.ProtoReflect.Descriptor instead.
+func (*SearchResult) Descriptor() ([]byte, []int) {
+	return file_data_storage_service_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SearchResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SearchResult) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SearchResult) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SearchResult) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *SearchResult) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
+func (x *SearchResult) GetIsDirectory() bool {
+	if x != nil {
+		return x.IsDirectory
+	}
+	return false
+}
+
+func (x *SearchResult) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *SearchResult) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *SearchResult) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type SearchResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Results       []*SearchResult        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchResponse) Reset() {
+	*x = SearchResponse{}
+	mi := &file_data_storage_service_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchResponse) ProtoMessage() {}
+
+func (x *SearchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_data_storage_service_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
+func (*SearchResponse) Descriptor() ([]byte, []int) {
+	return file_data_storage_service_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *SearchResponse) GetResults() []*SearchResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
 var File_data_storage_service_proto protoreflect.FileDescriptor
 
 const file_data_storage_service_proto_rawDesc = "" +
@@ -1085,7 +1297,27 @@ const file_data_storage_service_proto_rawDesc = "" +
 	"\x04data\"B\n" +
 	"\x16GetFileMetadataRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
-	"\x05token\x18\x02 \x01(\tR\x05token2\xc2\x04\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\"`\n" +
+	"\rSearchRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x19\n" +
+	"\x05token\x18\x02 \x01(\tH\x00R\x05token\x88\x01\x01\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limitB\b\n" +
+	"\x06_token\"\x9a\x02\n" +
+	"\fSearchResult\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x19\n" +
+	"\bowner_id\x18\x04 \x01(\tR\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\x05 \x01(\tR\townerName\x12!\n" +
+	"\fis_directory\x18\x06 \x01(\bR\visDirectory\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\a \x01(\x03R\tsizeBytes\x12\x1b\n" +
+	"\tmime_type\x18\b \x01(\tR\bmimeType\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"D\n" +
+	"\x0eSearchResponse\x122\n" +
+	"\aresults\x18\x01 \x03(\v2\x18.storage.v1.SearchResultR\aresults2\x83\x05\n" +
 	"\x0eStorageService\x12Q\n" +
 	"\fCreateFolder\x12\x1f.storage.v1.CreateFolderRequest\x1a .storage.v1.CreateFolderResponse\x12M\n" +
 	"\n" +
@@ -1095,7 +1327,8 @@ const file_data_storage_service_proto_rawDesc = "" +
 	"\n" +
 	"RenameFile\x12\x1d.storage.v1.RenameFileRequest\x1a\x1e.storage.v1.RenameFileResponse\x12S\n" +
 	"\fDownloadFile\x12\x1f.storage.v1.DownloadFileRequest\x1a .storage.v1.DownloadFileResponse0\x01\x12O\n" +
-	"\x0fGetFileMetadata\x12\".storage.v1.GetFileMetadataRequest\x1a\x18.storage.v1.FileMetaDataB\x1eZ\x1cgen/data-storage-service-genb\x06proto3"
+	"\x0fGetFileMetadata\x12\".storage.v1.GetFileMetadataRequest\x1a\x18.storage.v1.FileMetaData\x12?\n" +
+	"\x06Search\x12\x19.storage.v1.SearchRequest\x1a\x1a.storage.v1.SearchResponseB\x1eZ\x1cgen/data-storage-service-genb\x06proto3"
 
 var (
 	file_data_storage_service_proto_rawDescOnce sync.Once
@@ -1109,7 +1342,7 @@ func file_data_storage_service_proto_rawDescGZIP() []byte {
 	return file_data_storage_service_proto_rawDescData
 }
 
-var file_data_storage_service_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_data_storage_service_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_data_storage_service_proto_goTypes = []any{
 	(*CreateFolderRequest)(nil),       // 0: storage.v1.CreateFolderRequest
 	(*CreateFolderResponse)(nil),      // 1: storage.v1.CreateFolderResponse
@@ -1129,34 +1362,41 @@ var file_data_storage_service_proto_goTypes = []any{
 	(*DownloadFileRequest)(nil),       // 15: storage.v1.DownloadFileRequest
 	(*DownloadFileResponse)(nil),      // 16: storage.v1.DownloadFileResponse
 	(*GetFileMetadataRequest)(nil),    // 17: storage.v1.GetFileMetadataRequest
-	(*date.Date)(nil),                 // 18: google.type.Date
-	(*timestamppb.Timestamp)(nil),     // 19: google.protobuf.Timestamp
+	(*SearchRequest)(nil),             // 18: storage.v1.SearchRequest
+	(*SearchResult)(nil),              // 19: storage.v1.SearchResult
+	(*SearchResponse)(nil),            // 20: storage.v1.SearchResponse
+	(*date.Date)(nil),                 // 21: google.type.Date
+	(*timestamppb.Timestamp)(nil),     // 22: google.protobuf.Timestamp
 }
 var file_data_storage_service_proto_depIdxs = []int32{
-	18, // 0: storage.v1.FileMetaData.date_created_at:type_name -> google.type.Date
-	19, // 1: storage.v1.FileMetaData.time_created_at:type_name -> google.protobuf.Timestamp
+	21, // 0: storage.v1.FileMetaData.date_created_at:type_name -> google.type.Date
+	22, // 1: storage.v1.FileMetaData.time_created_at:type_name -> google.protobuf.Timestamp
 	2,  // 2: storage.v1.UploadFileRequest.metadata:type_name -> storage.v1.FileMetaData
 	9,  // 3: storage.v1.ListFilesResponse.files:type_name -> storage.v1.FileInfo
 	2,  // 4: storage.v1.DownloadFileResponse.metadata:type_name -> storage.v1.FileMetaData
-	0,  // 5: storage.v1.StorageService.CreateFolder:input_type -> storage.v1.CreateFolderRequest
-	3,  // 6: storage.v1.StorageService.UploadFile:input_type -> storage.v1.UploadFileRequest
-	8,  // 7: storage.v1.StorageService.ListFiles:input_type -> storage.v1.ListFilesRequest
-	11, // 8: storage.v1.StorageService.RenameFolder:input_type -> storage.v1.RenameFolderRequest
-	13, // 9: storage.v1.StorageService.RenameFile:input_type -> storage.v1.RenameFileRequest
-	15, // 10: storage.v1.StorageService.DownloadFile:input_type -> storage.v1.DownloadFileRequest
-	17, // 11: storage.v1.StorageService.GetFileMetadata:input_type -> storage.v1.GetFileMetadataRequest
-	1,  // 12: storage.v1.StorageService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
-	4,  // 13: storage.v1.StorageService.UploadFile:output_type -> storage.v1.UploadFileResponse
-	10, // 14: storage.v1.StorageService.ListFiles:output_type -> storage.v1.ListFilesResponse
-	12, // 15: storage.v1.StorageService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
-	14, // 16: storage.v1.StorageService.RenameFile:output_type -> storage.v1.RenameFileResponse
-	16, // 17: storage.v1.StorageService.DownloadFile:output_type -> storage.v1.DownloadFileResponse
-	2,  // 18: storage.v1.StorageService.GetFileMetadata:output_type -> storage.v1.FileMetaData
-	12, // [12:19] is the sub-list for method output_type
-	5,  // [5:12] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	22, // 5: storage.v1.SearchResult.created_at:type_name -> google.protobuf.Timestamp
+	19, // 6: storage.v1.SearchResponse.results:type_name -> storage.v1.SearchResult
+	0,  // 7: storage.v1.StorageService.CreateFolder:input_type -> storage.v1.CreateFolderRequest
+	3,  // 8: storage.v1.StorageService.UploadFile:input_type -> storage.v1.UploadFileRequest
+	8,  // 9: storage.v1.StorageService.ListFiles:input_type -> storage.v1.ListFilesRequest
+	11, // 10: storage.v1.StorageService.RenameFolder:input_type -> storage.v1.RenameFolderRequest
+	13, // 11: storage.v1.StorageService.RenameFile:input_type -> storage.v1.RenameFileRequest
+	15, // 12: storage.v1.StorageService.DownloadFile:input_type -> storage.v1.DownloadFileRequest
+	17, // 13: storage.v1.StorageService.GetFileMetadata:input_type -> storage.v1.GetFileMetadataRequest
+	18, // 14: storage.v1.StorageService.Search:input_type -> storage.v1.SearchRequest
+	1,  // 15: storage.v1.StorageService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
+	4,  // 16: storage.v1.StorageService.UploadFile:output_type -> storage.v1.UploadFileResponse
+	10, // 17: storage.v1.StorageService.ListFiles:output_type -> storage.v1.ListFilesResponse
+	12, // 18: storage.v1.StorageService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
+	14, // 19: storage.v1.StorageService.RenameFile:output_type -> storage.v1.RenameFileResponse
+	16, // 20: storage.v1.StorageService.DownloadFile:output_type -> storage.v1.DownloadFileResponse
+	2,  // 21: storage.v1.StorageService.GetFileMetadata:output_type -> storage.v1.FileMetaData
+	20, // 22: storage.v1.StorageService.Search:output_type -> storage.v1.SearchResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_data_storage_service_proto_init() }
@@ -1177,13 +1417,14 @@ func file_data_storage_service_proto_init() {
 		(*DownloadFileResponse_Metadata)(nil),
 		(*DownloadFileResponse_Chunk)(nil),
 	}
+	file_data_storage_service_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_data_storage_service_proto_rawDesc), len(file_data_storage_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

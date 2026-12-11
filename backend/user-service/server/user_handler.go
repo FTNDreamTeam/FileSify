@@ -585,6 +585,10 @@ func (s *UserServer) CheckStorageQuota(ctx context.Context, req *storagepb.Check
 }
 
 func (s *UserServer) ChangeUsedQuota(ctx context.Context, req *storagepb.ChangeQuotaRequest) (*userpb.EmptyResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.EmptyResponse, error) { return s.changeUsedQuota(ctx, req) })
+}
+
+func (s *UserServer) changeUsedQuota(ctx context.Context, req *storagepb.ChangeQuotaRequest) (*userpb.EmptyResponse, error) {
 	userId, err := primitive.ObjectIDFromHex(req.GetUserId())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "Value is not a valid id:%v", err)

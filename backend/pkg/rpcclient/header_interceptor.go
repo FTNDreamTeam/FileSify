@@ -2,7 +2,6 @@ package rpcclient
 
 import (
 	"context"
-	"log"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -28,8 +27,6 @@ func ForwardMetadataInterceptor(
 			filtered = metadata.Join(outMD, filtered)
 		}
 		ctx = metadata.NewOutgoingContext(ctx, filtered)
-	} else {
-		log.Printf("[fwd-debug] %s: no incoming metadata", method)
 	}
 	return invoker(ctx, method, req, reply, cc, opts...)
 }

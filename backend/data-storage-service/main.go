@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 	"net"
-	"os"
 	"time"
 
 	pb "gen/data-storage-service-gen"
@@ -30,7 +29,7 @@ func main() {
 	var store *storage.SiloStore
 	var err error
 
-	esAddr := os.Getenv("ES_ADDRESS")
+	esAddr := configs.ES_ADDRESS
 	if esAddr == "" {
 		log.Fatalf("ES_ADDRESS is not set")
 	}
@@ -53,9 +52,6 @@ func main() {
 			time.Sleep(2 * time.Second)
 		}
 	}
-	// Stage 2 will pass esClient to NewStorageServer. For now, keep it
-	// referenced so the compiler doesn't complain about an unused variable.
-	_ = esClient
 
 	// Register Services
 	//User Service

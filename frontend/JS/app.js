@@ -14,6 +14,8 @@
         input.classList.remove('is-valid', 'is-invalid');
     }
 
+    const idemHeaders = () => ({ 'x-idempotency-key': crypto.randomUUID() });
+
     // ---------- Email validation ----------
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     function emailError(value) {
@@ -290,7 +292,7 @@
                 try {
                     const res = await fetch(endpoint, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
                         body: JSON.stringify({ email: dialogEmail.value.trim() })
                     });
                     const data = await res.json().catch(() => ({}));
@@ -577,7 +579,7 @@
 
                 const res = await fetch('/api/register', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
                     body: JSON.stringify(payload)
                 });
 
@@ -955,7 +957,7 @@
             try {
                 const res = await fetch('/api/twofactor/verify', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
                     body: JSON.stringify({
                         pendingToken: pendingToken,
                         code: codeInput.value.trim()
@@ -1099,7 +1101,8 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
+                        'Authorization': 'Bearer ' + token,
+                        ...idemHeaders()
                     },
                     body: JSON.stringify({
                         path: newPath,
@@ -1274,7 +1277,7 @@
             try {
                 const res = await fetch('/api/storage/file', {
                     method: 'POST',
-                    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                    headers: token ? { 'Authorization': `Bearer ${token}` , ...idemHeaders()} : {},
                     body: formData
                 });
 
@@ -1897,7 +1900,8 @@
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
+                        'Authorization': 'Bearer ' + token,
+                        ...idemHeaders()
                     },
                     body: JSON.stringify({
                         oldPath: target.oldPath,
@@ -1991,7 +1995,8 @@
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + token
+                        'Authorization': 'Bearer ' + token,
+                        ...idemHeaders()
                     },
                     body: JSON.stringify({
                         old_path: target.oldPath,
@@ -2349,7 +2354,8 @@
                     method: 'POST',
                     headers: {
                         'Authorization': 'Bearer ' + token,
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        ...idemHeaders()
                     },
                     body: JSON.stringify({ email: email, approve: isApprove })
                 });
@@ -2445,7 +2451,8 @@
                     method: 'POST',
                     headers: {
                         'Authorization': 'Bearer ' + token,
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        ...idemHeaders()
                     },
                     body: JSON.stringify({ amount: amount })
                 });
@@ -2565,7 +2572,7 @@
             try {
                 const res = await fetch('/api/auth/forgotten-password/verify', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
                     body: JSON.stringify({ reset_token: token, newPassword: password.value })
                 });
 

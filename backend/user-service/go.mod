@@ -11,13 +11,15 @@ require (
 	go.mongodb.org/mongo-driver v1.17.10
 	golang.org/x/crypto v0.58.0
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.85.1
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 )
 
 require (
+	github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency v0.0.0-00010101000000-000000000000
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
+	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4 // indirect
 	github.com/klauspost/compress v1.19.2 // indirect
 	github.com/montanaflynn/stats v0.7.1 // indirect
 	github.com/sony/gobreaker/v2 v2.4.0 // indirect
@@ -39,3 +41,5 @@ replace gen => ../gen
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency => ../pkg/idempotency

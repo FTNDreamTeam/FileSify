@@ -33,6 +33,8 @@ type ClientConfig struct {
 	CBTimeout          time.Duration
 	CBFailureThreshold uint32
 	CBDisabled         bool
+	RetryMax           uint
+	RetryBackoff       time.Duration
 }
 
 func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
@@ -132,6 +134,14 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 
 	log.Printf("rpcclient: dialing %s", cfg.Target)
 	fmt.Println("rpcclient fmt-check:", cfg.Target)
+
+	if cfg.RetryMax > 0 {
+		if cfg.RetryBackoff == 0 {
+			cfg.RetryBackoff = 100 * time.Millisecond
+		}
+		opts = append(opts, grpc.WithChainUnaryInterceptor(RetryInterceptor(cfg.RetryMax, cfg.RetryBackoff)))
+	}
+
 	return grpc.NewClient(cfg.Target, opts...)
 }
 

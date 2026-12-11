@@ -7,6 +7,7 @@ import (
 
 	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
+	"google.golang.org/grpc/metadata"
 )
 
 type FileUploadHandler struct {
@@ -47,7 +48,12 @@ func (h *FileUploadHandler) handleUpload(w http.ResponseWriter, r *http.Request,
 		mimeType = "application/octet-stream"
 	}
 
-	err = h.uploadService.Upload(r.Context(), service.UploadInput{
+	ctx := r.Context()
+	if key := r.Header.Get("X-Idempotency-Key"); key != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "x-idempotency-key", key)
+	}
+
+	err = h.uploadService.Upload(ctx, service.UploadInput{
 		Token:       token,
 		Filename:    header.Filename,
 		MimeType:    mimeType,

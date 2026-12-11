@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 
 	storagepb "gen/data-storage-service-gen"
 	pb "gen/gateway"
@@ -124,7 +125,7 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
-	dialService := func(target string, cbDisabled bool) *grpc.ClientConn {
+	dialService := func(target string, cbDisabled bool, retryMax uint) *grpc.ClientConn {
 		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
 			Target:             target,
 			EnableTLS:          configs.ENABLE_TLS,
@@ -136,6 +137,8 @@ func main() {
 			CBTimeout:          configs.CB_TIMEOUT,
 			CBFailureThreshold: configs.CB_FAILURE_THRESHOLD,
 			CBDisabled:         cbDisabled,
+			RetryMax:           retryMax,
+			RetryBackoff:       configs.RETRY_BACKOFF,
 		})
 		if err != nil {
 			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
@@ -144,17 +147,17 @@ func main() {
 	}
 
 	// Dial user-service
-	userConn := dialService("user-service:"+configs.USER_SERVICE_PORT, false)
+	userConn := dialService("user-service:"+configs.USER_SERVICE_PORT, false, configs.RETRY_MAX)
 	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
 	// Secured client Data Storage Service
-	storageConn := dialService("data-storage-service:"+configs.STORAGE_PORT, false)
+	storageConn := dialService("data-storage-service:"+configs.STORAGE_PORT, false, configs.RETRY_MAX)
 	defer storageConn.Close()
 	storageClient := storagepb.NewStorageServiceClient(storageConn)
 
 	// Secured client Notification Service
-	notificationConn := dialService("notification-service:"+configs.NOTIFICATION_PORT, false)
+	notificationConn := dialService("notification-service:"+configs.NOTIFICATION_PORT, false, configs.RETRY_MAX)
 	defer notificationConn.Close()
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
@@ -176,10 +179,19 @@ func main() {
 	}()
 
 	// Secured gRPC-Gateway
-	gwConn := dialService("api-gateway:"+configs.GATEWAY_PORT, true)
+	gwConn := dialService("api-gateway:"+configs.GATEWAY_PORT, true, 0)
 	defer gwConn.Close()
 
-	gwmux := runtime.NewServeMux()
+	gwmux := runtime.NewServeMux(
+		// grpc-gateway >= v2.33 drops custom headers by default; explicitly
+		// forward the idempotency key so downstream services can dedup.
+		runtime.WithIncomingHeaderMatcher(func(key string) (string, bool) {
+			if strings.EqualFold(key, "x-idempotency-key") {
+				return "x-idempotency-key", true
+			}
+			return runtime.DefaultHeaderMatcher(key)
+		}),
+	)
 	if err := pb.RegisterGatewayServiceHandler(context.Background(), gwmux, gwConn); err != nil {
 		log.Println("Failed to register gateway:", err)
 	}

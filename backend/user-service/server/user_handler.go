@@ -16,6 +16,8 @@ import (
 	mailpb "gen/mail-service"
 	userpb "gen/user-service-gen"
 
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency"
+
 	db "github.com/FTNDreamTeam/FileSify/backend/user-service/db"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -38,6 +40,7 @@ type UserServer struct {
 	storageClient               storagepb.StorageServiceClient
 	requestCollection           *mongo.Collection
 	forgottenPasswordCollection *mongo.Collection
+	idemStore                   *idempotency.Store
 }
 
 func NewUserServer(
@@ -59,6 +62,7 @@ func NewUserServer(
 		storageClient:               storageClient,
 		requestCollection:           requestCollection,
 		forgottenPasswordCollection: forgottenPasswordCollection,
+		idemStore:                   idempotency.New(time.Hour),
 	}
 }
 
@@ -146,6 +150,10 @@ func (s *UserServer) VerifyAccount(ctx context.Context, req *userpb.VerifyAccoun
 }
 
 func (s *UserServer) RequestMagicLink(ctx context.Context, req *userpb.RequestMagicLinkRequest) (*userpb.RequestMagicLinkResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.RequestMagicLinkResponse, error) { return s.requestMagicLink(ctx, req) })
+}
+
+func (s *UserServer) requestMagicLink(ctx context.Context, req *userpb.RequestMagicLinkRequest) (*userpb.RequestMagicLinkResponse, error) {
 	email := strings.TrimSpace(req.GetEmail())
 	if email == "" {
 		return nil, status.Error(codes.InvalidArgument, "email is required")
@@ -267,6 +275,10 @@ func (s *UserServer) VerifyMagicLink(ctx context.Context, req *userpb.VerifyMagi
 }
 
 func (s *UserServer) RegisterUser(ctx context.Context, req *userpb.RegisterUserRequest) (*userpb.RegisterUserResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.RegisterUserResponse, error) { return s.registerUser(ctx, req) })
+}
+
+func (s *UserServer) registerUser(ctx context.Context, req *userpb.RegisterUserRequest) (*userpb.RegisterUserResponse, error) {
 	email := strings.TrimSpace(req.GetEmail())
 	firstName := strings.TrimSpace(req.GetFirstName())
 	lastName := strings.TrimSpace(req.GetLastName())
@@ -522,6 +534,10 @@ func (s *UserServer) ChangePassword(ctx context.Context, req *userpb.ChangePassw
 }
 
 func (s *UserServer) Verify2FA(ctx context.Context, req *userpb.Verify2FARequest) (*userpb.Verify2FAResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.Verify2FAResponse, error) { return s.verify2FA(ctx, req) })
+}
+
+func (s *UserServer) verify2FA(ctx context.Context, req *userpb.Verify2FARequest) (*userpb.Verify2FAResponse, error) {
 	session, err := s.twoFactorService.CompleteChallenge(ctx, req.GetPendingToken(), req.GetCode())
 	if err != nil {
 		slog.Error("verify_2fa", "event", "auth.verify_2fa", "status", "failed_challenge", "error", err.Error())
@@ -569,6 +585,10 @@ func (s *UserServer) CheckStorageQuota(ctx context.Context, req *storagepb.Check
 }
 
 func (s *UserServer) ChangeUsedQuota(ctx context.Context, req *storagepb.ChangeQuotaRequest) (*userpb.EmptyResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.EmptyResponse, error) { return s.changeUsedQuota(ctx, req) })
+}
+
+func (s *UserServer) changeUsedQuota(ctx context.Context, req *storagepb.ChangeQuotaRequest) (*userpb.EmptyResponse, error) {
 	userId, err := primitive.ObjectIDFromHex(req.GetUserId())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "Value is not a valid id:%v", err)
@@ -686,6 +706,10 @@ func (s *UserServer) ListExpansionReq(ctx context.Context, req *userpb.ListExpan
 }
 
 func (s *UserServer) CreateExpansionReq(ctx context.Context, req *userpb.CreateExpansionReqRequest) (*userpb.CreateExpansionReqResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.CreateExpansionReqResponse, error) { return s.createExpansionReq(ctx, req) })
+}
+
+func (s *UserServer) createExpansionReq(ctx context.Context, req *userpb.CreateExpansionReqRequest) (*userpb.CreateExpansionReqResponse, error) {
 	// Validation
 	if req.GetAmount() == 0 {
 		return nil, status.Error(codes.InvalidArgument, "Requested amount cannot be zero")
@@ -763,6 +787,10 @@ func (s *UserServer) CreateExpansionReq(ctx context.Context, req *userpb.CreateE
 }
 
 func (s *UserServer) HandleExpansionReq(ctx context.Context, req *userpb.HandleExpansionReqRequest) (*userpb.HandleExpansionReqResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.HandleExpansionReqResponse, error) { return s.handleExpansionReq(ctx, req) })
+}
+
+func (s *UserServer) handleExpansionReq(ctx context.Context, req *userpb.HandleExpansionReqRequest) (*userpb.HandleExpansionReqResponse, error) {
 	// Validate Admin
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
@@ -882,6 +910,10 @@ func (s *UserServer) ListUsers(ctx context.Context, req *userpb.ListUsersRequest
 }
 
 func (s *UserServer) RequestResetPassword(ctx context.Context, req *userpb.RequestResetPasswordRequest) (*userpb.RequestResetPasswordResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.RequestResetPasswordResponse, error) { return s.requestResetPassword(ctx, req) })
+}
+
+func (s *UserServer) requestResetPassword(ctx context.Context, req *userpb.RequestResetPasswordRequest) (*userpb.RequestResetPasswordResponse, error) {
 	email := req.GetEmail()
 	if err := validateEmail(email); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "Email not valid:%v", err)
@@ -939,6 +971,10 @@ func (s *UserServer) RequestResetPassword(ctx context.Context, req *userpb.Reque
 }
 
 func (s *UserServer) VerifyResetPassword(ctx context.Context, request *userpb.VerifyResetPasswordRequest) (*userpb.VerifyResetPasswordResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*userpb.VerifyResetPasswordResponse, error) { return s.verifyResetPassword(ctx, request) })
+}
+
+func (s *UserServer) verifyResetPassword(ctx context.Context, request *userpb.VerifyResetPasswordRequest) (*userpb.VerifyResetPasswordResponse, error) {
 	token := strings.TrimPrefix(request.GetResetToken(), "forgotten")
 	if token == "" {
 		return nil, status.Error(codes.InvalidArgument, "Password reset token is required")

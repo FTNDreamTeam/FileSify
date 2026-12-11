@@ -72,7 +72,5 @@ func ParseAndValidateToken(tokenString string) (string, db.Role, error) {
 	if !role.IsValid() {
 		return userID, db.UKNOWN, errors.New("Invalid or missing role in token claims")
 	}
-
-	fmt.Println("userId" + userID)
 	return userID, role, nil
 }

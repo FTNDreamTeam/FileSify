@@ -4,13 +4,14 @@ go 1.27.4
 
 require (
 	gen v0.0.1
+	github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0
 	github.com/elastic/go-elasticsearch/v8 v8.19.7
 	github.com/minio/minio-go/v7 v7.4.1
 	go.mongodb.org/mongo-driver v1.17.10
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.85.1
 	google.golang.org/protobuf v1.36.12
 )
 
@@ -22,6 +23,7 @@ require (
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/klauspost/crc32 v1.3.0 // indirect
@@ -55,3 +57,5 @@ replace gen => ../gen
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency => ../pkg/idempotency

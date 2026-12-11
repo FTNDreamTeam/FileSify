@@ -17,6 +17,8 @@ import (
 	pb "gen/data-storage-service-gen"
 	userpb "gen/user-service-gen"
 
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency"
+
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/cache"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/db"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/search"
@@ -40,9 +42,14 @@ type StorageServer struct {
 	SearchClient *search.Client
 	tokenCache   *cache.Cache
 	quotaCache   *cache.QuotaCache
+	idemStore    *idempotency.Store
 }
 
-func NewStorageServer(store storage.ObjectStore, userClient userpb.UserServiceClient, fileMeta *mongo.Collection, folderMeta *mongo.Collection, searchClient *search.Client) *StorageServer {
+func NewStorageServer(store storage.ObjectStore,
+	userClient userpb.UserServiceClient,
+	fileMeta *mongo.Collection,
+	folderMeta *mongo.Collection,
+	searchClient *search.Client) *StorageServer {
 	return &StorageServer{
 		Store:        store,
 		UserClient:   userClient,
@@ -51,6 +58,7 @@ func NewStorageServer(store storage.ObjectStore, userClient userpb.UserServiceCl
 		SearchClient: searchClient,
 		tokenCache:   cache.New(60 * time.Second),
 		quotaCache:   cache.NewQuotaCache(60 * time.Second),
+		idemStore:    idempotency.New(time.Hour),
 	}
 }
 
@@ -100,6 +108,10 @@ func (s *StorageServer) getQuotaWithFallback(ctx context.Context, userID string)
 }
 
 func (s *StorageServer) CreateFolder(ctx context.Context, req *pb.CreateFolderRequest) (*pb.CreateFolderResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*pb.CreateFolderResponse, error) { return s.createFolder(ctx, req) })
+}
+
+func (s *StorageServer) createFolder(ctx context.Context, req *pb.CreateFolderRequest) (*pb.CreateFolderResponse, error) {
 	folderPath := req.GetPath()
 	if folderPath == "" {
 		log.Print("Folder path empty")
@@ -392,8 +404,12 @@ func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest)
 
 }
 
-// RenameFolder renames a folder (and all its contents) for a specific user.
 func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRequest) (*pb.RenameFolderResponse, error) {
+	return idempotency.Do(s.idemStore, idempotency.Key(ctx), func() (*pb.RenameFolderResponse, error) { return s.renameFolder(ctx, req) })
+}
+
+// RenameFolder renames a folder (and all its contents) for a specific user.
+func (s *StorageServer) renameFolder(ctx context.Context, req *pb.RenameFolderRequest) (*pb.RenameFolderResponse, error) {
 	// Ensure token is present
 	if req.GetToken() == "" {
 		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
@@ -520,8 +536,13 @@ func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRe
 	return &pb.RenameFolderResponse{}, nil
 }
 
-// RenameFile renames a single file for a specific user.
 func (s *StorageServer) RenameFile(ctx context.Context, req *pb.RenameFileRequest) (*pb.RenameFileResponse, error) {
+	key := idempotency.Key(ctx)
+	return idempotency.Do(s.idemStore, key, func() (*pb.RenameFileResponse, error) { return s.renameFile(ctx, req) })
+}
+
+// RenameFile renames a single file for a specific user.
+func (s *StorageServer) renameFile(ctx context.Context, req *pb.RenameFileRequest) (*pb.RenameFileResponse, error) {
 	if req.GetToken() == "" {
 		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
 	}

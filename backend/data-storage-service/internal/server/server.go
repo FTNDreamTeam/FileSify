@@ -173,6 +173,22 @@ func (s *StorageServer) createFolder(ctx context.Context, req *pb.CreateFolderRe
 }
 
 func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) error {
+	key := idempotency.Key(stream.Context())
+
+	if key != "" {
+		if payload, ok := s.idemStore.Get(key); ok {
+			for {
+				if _, err := stream.Recv(); err != nil {
+					break
+				}
+			}
+			var cached pb.UploadFileResponse
+			_ = proto.Unmarshal(payload, &cached)
+			log.Printf("upload: idempotent replay for key %s", key)
+			return stream.SendAndClose(&cached)
+		}
+	}
+
 	firstReq, err := stream.Recv() //Receive data through the stream
 	if err != nil {
 		return status.Errorf(codes.InvalidArgument, "Failed to receive metadata: %v", err)
@@ -333,6 +349,12 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 	if userID := meta.GetUserId(); userID != "" {
 		if currentQuota, ok := s.quotaCache.Get(userID); ok {
 			s.quotaCache.Set(userID, currentQuota-megaBytes)
+		}
+	}
+
+	if key != "" {
+		if payload, err := proto.Marshal(&pb.UploadFileResponse{}); err == nil {
+			s.idemStore.Set(key, payload)
 		}
 	}
 

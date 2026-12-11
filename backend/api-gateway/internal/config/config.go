@@ -23,6 +23,7 @@ type Config struct {
 	CB_FAILURE_THRESHOLD uint32
 	RETRY_MAX            uint
 	RETRY_BACKOFF        time.Duration
+	HTTP_TIMEOUT         time.Duration
 }
 
 func LoadConfigs() Config {
@@ -43,10 +44,22 @@ func LoadConfigs() Config {
 	if RETRY_MAX < 0 {
 		RETRY_MAX = 0
 	}
+
 	RETRY_BACKOFF, err := time.ParseDuration(os.Getenv("RETRY_BACKOFF"))
 	if err != nil {
 		log.Printf("Failed to parse RETRY_BACKOFF: %v", err)
 	}
+
+	httpTimeoutSec := 15
+	if val := os.Getenv("HTTP_TIMEOUT_SEC"); val != "" {
+		parsed, err := strconv.Atoi(val)
+		if err != nil {
+			log.Printf("Failed to parse HTTP_TIMEOUT_SEC: %v", err)
+		} else {
+			httpTimeoutSec = parsed
+		}
+	}
+	HTTP_TIMEOUT := time.Duration(httpTimeoutSec) * time.Second
 
 	return Config{
 		USER_SERVICE_PORT:    os.Getenv("USER_SERVICE_PORT"),
@@ -63,5 +76,6 @@ func LoadConfigs() Config {
 		CB_FAILURE_THRESHOLD: CB_FAILURE_THRESHOLD,
 		RETRY_MAX:            uint(RETRY_MAX),
 		RETRY_BACKOFF:        RETRY_BACKOFF,
+		HTTP_TIMEOUT:         HTTP_TIMEOUT,
 	}
 }

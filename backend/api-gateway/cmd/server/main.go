@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 
 	storagepb "gen/data-storage-service-gen"
 	pb "gen/gateway"
@@ -179,7 +180,16 @@ func main() {
 	gwConn := dialService("api-gateway:"+configs.GATEWAY_PORT, true)
 	defer gwConn.Close()
 
-	gwmux := runtime.NewServeMux()
+	gwmux := runtime.NewServeMux(
+		// grpc-gateway >= v2.33 drops custom headers by default; explicitly
+		// forward the idempotency key so downstream services can dedup.
+		runtime.WithIncomingHeaderMatcher(func(key string) (string, bool) {
+			if strings.EqualFold(key, "x-idempotency-key") {
+				return "x-idempotency-key", true
+			}
+			return runtime.DefaultHeaderMatcher(key)
+		}),
+	)
 	if err := pb.RegisterGatewayServiceHandler(context.Background(), gwmux, gwConn); err != nil {
 		log.Println("Failed to register gateway:", err)
 	}

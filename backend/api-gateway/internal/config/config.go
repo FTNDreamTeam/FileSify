@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"pkg/rpcclient"
 	"strconv"
@@ -20,6 +21,8 @@ type Config struct {
 	CB_INTERVAL          time.Duration
 	CB_TIMEOUT           time.Duration
 	CB_FAILURE_THRESHOLD uint32
+	RETRY_MAX            uint
+	RETRY_BACKOFF        time.Duration
 }
 
 func LoadConfigs() Config {
@@ -32,6 +35,18 @@ func LoadConfigs() Config {
 		CB_INTERVAL,
 		CB_TIMEOUT,
 		CB_FAILURE_THRESHOLD := rpcclient.BreakerSettingsFromEnv()
+
+	RETRY_MAX, err := strconv.Atoi(os.Getenv("RETRY_MAX"))
+	if err != nil {
+		log.Printf("Failed to parse RETRY_MAX: %v", err)
+	}
+	if RETRY_MAX < 0 {
+		RETRY_MAX = 0
+	}
+	RETRY_BACKOFF, err := time.ParseDuration(os.Getenv("RETRY_BACKOFF"))
+	if err != nil {
+		log.Printf("Failed to parse RETRY_BACKOFF: %v", err)
+	}
 
 	return Config{
 		USER_SERVICE_PORT:    os.Getenv("USER_SERVICE_PORT"),
@@ -46,5 +61,7 @@ func LoadConfigs() Config {
 		CB_INTERVAL:          CB_INTERVAL,
 		CB_TIMEOUT:           CB_TIMEOUT,
 		CB_FAILURE_THRESHOLD: CB_FAILURE_THRESHOLD,
+		RETRY_MAX:            uint(RETRY_MAX),
+		RETRY_BACKOFF:        RETRY_BACKOFF,
 	}
 }

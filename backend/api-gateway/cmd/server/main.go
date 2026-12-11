@@ -111,6 +111,10 @@ func (s *server) GetFileMetadata(ctx context.Context, request *storagepb.GetFile
 	return s.storageClient.GetFileMetadata(ctx, request)
 }
 
+func (s *server) Search(ctx context.Context, req *storagepb.SearchRequest) (*storagepb.SearchResponse, error) {
+	return s.storageClient.Search(ctx, req)
+}
+
 func main() {
 	configs := config.LoadConfigs()
 

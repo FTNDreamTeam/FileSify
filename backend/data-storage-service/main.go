@@ -10,6 +10,7 @@ import (
 	userpb "gen/user-service-gen"
 
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/config"
+	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/search"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/server"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/storage"
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient"
@@ -27,6 +28,30 @@ func main() {
 
 	var store *storage.SiloStore
 	var err error
+
+	esAddr := configs.ES_ADDRESS
+	if esAddr == "" {
+		log.Fatalf("ES_ADDRESS is not set")
+	}
+	esClient, err := search.NewClient(esAddr)
+	if err != nil {
+		log.Fatalf("Failed to initialize Elasticsearch client: %v", err)
+	}
+
+	esCtx, esCancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer esCancel()
+
+	for i := 0; i < 30; i++ {
+		if err := esClient.EnsureIndex(esCtx); err == nil {
+			log.Println("Elasticsearch index 'files' is ready")
+			break
+		} else if i == 29 {
+			log.Fatalf("Failed to create Elasticsearch index after 30 retries: %v", err)
+		} else {
+			log.Printf("WARNING: Elasticsearch not ready, retrying in 2s... (%v)", err)
+			time.Sleep(2 * time.Second)
+		}
+	}
 
 	// Register Services
 	//User Service
@@ -108,7 +133,7 @@ func main() {
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
 
-	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl)
+	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl, esClient)
 
 	pb.RegisterStorageServiceServer(grpcServer, storageServer)
 	reflection.Register(grpcServer)

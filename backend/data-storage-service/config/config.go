@@ -14,6 +14,7 @@ type Config struct {
 	MINIO_ROOT_PASSWORD  string
 	SILO_ENDPOINT        string
 	USER_SERVICE_PORT    string
+	ES_ADDRESS           string
 	METADATA_URI         string
 	META_DB              string
 	ENABLE_TLS           bool
@@ -43,6 +44,7 @@ func LoadConfigs() Config {
 		MINIO_ROOT_PASSWORD:  os.Getenv("MINIO_ROOT_PASSWORD"),
 		SILO_ENDPOINT:        os.Getenv("SILO_ENDPOINT"),
 		USER_SERVICE_PORT:    os.Getenv("USER_SERVICE_PORT"),
+		ES_ADDRESS:           os.Getenv("ES_ADDRESS"),
 		METADATA_URI:         os.Getenv("METADATA_URI"),
 		META_DB:              os.Getenv("META_DB"),
 		ENABLE_TLS:           enable_tls,

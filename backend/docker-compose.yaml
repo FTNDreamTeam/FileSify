@@ -50,6 +50,35 @@ services:
       - user-network
     attach: false
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    container_name: filesify-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - xpack.security.enrollment.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "${ELASTICSEARCH_PORT}:${ELASTICSEARCH_PORT}"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health >/dev/null || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - storage-network
+    attach: false
+
+
   silo:
     image: docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z
     container_name: filesify-silo
@@ -81,6 +110,8 @@ services:
       silo:
         condition: service_healthy
       data-service-mongo:
+        condition: service_healthy
+      elasticsearch:
         condition: service_healthy
     networks:
       - storage-network
@@ -190,6 +221,7 @@ services:
     depends_on:
       - api-gateway
 
+
 networks:
   user-network: #isolated user network
   storage-network: #isolated storage network
@@ -201,3 +233,4 @@ volumes:
   cassandra_data:
   caddy_data:
   caddy_config:
+  es-data:

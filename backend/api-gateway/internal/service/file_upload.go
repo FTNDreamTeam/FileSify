@@ -198,6 +198,13 @@ func (s *FileUploadService) Upload(context context.Context, input UploadInput) e
 
 	buf := make([]byte, 32*1024) //32kb for the buffer
 	for {
+		// Check if the HTTP request was canceled by the timeout middleware
+		select {
+		case <-context.Done():
+			return fmt.Errorf("upload aborted: client disconnected (%w)", context.Err())
+		default:
+		}
+
 		n, readErr := teeReader.Read(buf) //Starts reading the file
 		if n > 0 {
 			sendErr := stream.Send(&storagepb.UploadFileRequest{ //Sends part of file through RPC to storage client
@@ -206,10 +213,10 @@ func (s *FileUploadService) Upload(context context.Context, input UploadInput) e
 				},
 			})
 			if sendErr != nil {
-				return fmt.Errorf("%w: Failed while streaming chunks: %v", ErrUpstreamFailed, err)
+				return fmt.Errorf("%w: Failed while streaming chunks: %v", ErrUpstreamFailed, sendErr)
 			}
 		}
-		if readErr == io.EOF { //EOF(End Of File)
+		if readErr == io.EOF {
 			break
 		}
 		if readErr != nil {

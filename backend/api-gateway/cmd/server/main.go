@@ -210,7 +210,8 @@ func main() {
 
 	// Rate limiter
 	rl := middleware.NewRateLimiter()
-	rateLimitedAPI := rl.Middleware(gwmux)
+	timeoutMiddleware := middleware.TimeoutMiddleware(configs.HTTP_TIMEOUT)
+	rateLimitedAPI := rl.Middleware(timeoutMiddleware(gwmux))
 
 	// Limit just the api requests
 	root := http.NewServeMux()

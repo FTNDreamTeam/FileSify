@@ -67,6 +67,13 @@ func (s *FileDownloadService) Download(ctx context.Context, w http.ResponseWrite
 		fmt.Sprintf(`%s; filename="%s"`, disposition, sanitizeFilename(meta.Name)))
 
 	for {
+		// Check if the HTTP request was canceled
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("download aborted: %w", ctx.Err())
+		default:
+		}
+
 		msg, recvErr := stream.Recv()
 		if recvErr == io.EOF {
 			return nil

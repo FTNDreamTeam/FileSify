@@ -239,6 +239,19 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 
 	var totalBytes int32
 	for {
+		// On timeout stop processing + Close the pipe to abort MinIO's upload + clean partial file
+		select {
+		case <-stream.Context().Done():
+			pipeWriter.CloseWithError(stream.Context().Err())
+			log.Printf("upload: context canceled mid-stream (gateway timeout/abort), key=%s", objectKey)
+			// Best-effort cleanup of the partial object
+			if delErr := s.Store.Delete(context.Background(), "filesify", objectKey); delErr != nil {
+				log.Printf("upload: cleanup of partial object %s failed: %v", objectKey, delErr)
+			}
+			return status.Error(codes.Canceled, "upload canceled by client")
+		default:
+		}
+
 		req, err := stream.Recv() //Begin receiveing through stream
 		if err == io.EOF {
 			pipeWriter.Close()
@@ -246,7 +259,9 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		}
 		if err != nil {
 			pipeWriter.CloseWithError(err)
-			return status.Errorf(codes.Internal, "Error receiving chunk: %v", err)
+			log.Printf("upload: recv error (likely upstream cancel), key=%s err=%v", objectKey, err)
+			_ = s.Store.Delete(context.Background(), "filesify", objectKey)
+			return status.Errorf(codes.Canceled, "client canceled stream: %v", err)
 		}
 
 		if trailingMeta := req.GetMetadata(); trailingMeta != nil {
@@ -726,13 +741,21 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 
 	buf := make([]byte, 32*1024)
 	for {
+		// If API Gateway canceled the RPC stop reading from Silo
+		select {
+		case <-stream.Context().Done():
+			log.Printf("download: context canceled mid-stream (gateway aborted), key=%q", siloKey)
+			return status.Error(codes.Canceled, "download canceled by client")
+		default:
+		}
+
 		n, readErr := obj.Read(buf)
 		if n > 0 {
 			if sendErr := stream.Send(&pb.DownloadFileResponse{
 				Data: &pb.DownloadFileResponse_Chunk{Chunk: buf[:n]},
 			}); sendErr != nil {
-				log.Printf("download: send failed: %v", sendErr)
-				return status.Error(codes.Internal, "stream failed")
+				log.Printf("download: send failed (upstream aborted), key=%q err=%v", siloKey, sendErr)
+				return status.Error(codes.Canceled, "stream failed: client canceled")
 			}
 		}
 		if readErr == io.EOF {

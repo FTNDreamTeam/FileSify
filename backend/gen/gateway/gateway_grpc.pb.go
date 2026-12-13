@@ -12,7 +12,6 @@ import (
 	notification_service_gen "gen/notification-service-gen"
 	sharing_service_gen "gen/sharing-service-gen"
 	user_service_gen "gen/user-service-gen"
-
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -24,60 +23,6 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-<<<<<<< HEAD
-<<<<<<< HEAD
-	GatewayService_RegisterUser_FullMethodName      = "/gateway.v1.GatewayService/RegisterUser"
-	GatewayService_LoginUser_FullMethodName         = "/gateway.v1.GatewayService/LoginUser"
-	GatewayService_VerifyAccount_FullMethodName     = "/gateway.v1.GatewayService/VerifyAccount"
-	GatewayService_RequestMagicLink_FullMethodName  = "/gateway.v1.GatewayService/RequestMagicLink"
-	GatewayService_VerifyMagicLink_FullMethodName   = "/gateway.v1.GatewayService/VerifyMagicLink"
-	GatewayService_ChangePassword_FullMethodName    = "/gateway.v1.GatewayService/ChangePassword"
-	GatewayService_Verify2FA_FullMethodName         = "/gateway.v1.GatewayService/Verify2FA"
-	GatewayService_CreateFolder_FullMethodName      = "/gateway.v1.GatewayService/CreateFolder"
-	GatewayService_ListFiles_FullMethodName         = "/gateway.v1.GatewayService/ListFiles"
-	GatewayService_RenameFolder_FullMethodName      = "/gateway.v1.GatewayService/RenameFolder"
-	GatewayService_RenameFile_FullMethodName        = "/gateway.v1.GatewayService/RenameFile"
-	GatewayService_ListNotifications_FullMethodName = "/gateway.v1.GatewayService/ListNotifications"
-<<<<<<< HEAD
-	GatewayService_RegisterUser_FullMethodName     = "/gateway.v1.GatewayService/RegisterUser"
-	GatewayService_LoginUser_FullMethodName        = "/gateway.v1.GatewayService/LoginUser"
-	GatewayService_VerifyAccount_FullMethodName    = "/gateway.v1.GatewayService/VerifyAccount"
-	GatewayService_RequestMagicLink_FullMethodName = "/gateway.v1.GatewayService/RequestMagicLink"
-	GatewayService_VerifyMagicLink_FullMethodName  = "/gateway.v1.GatewayService/VerifyMagicLink"
-	GatewayService_ChangePassword_FullMethodName   = "/gateway.v1.GatewayService/ChangePassword"
-	GatewayService_Verify2FA_FullMethodName        = "/gateway.v1.GatewayService/Verify2FA"
-	GatewayService_CreateFolder_FullMethodName     = "/gateway.v1.GatewayService/CreateFolder"
-	GatewayService_ListFiles_FullMethodName        = "/gateway.v1.GatewayService/ListFiles"
-	GatewayService_RenameFolder_FullMethodName     = "/gateway.v1.GatewayService/RenameFolder"
-	GatewayService_RenameFile_FullMethodName       = "/gateway.v1.GatewayService/RenameFile"
-=======
-	GatewayService_ListExpansionReq_FullMethodName  = "/gateway.v1.GatewayService/ListExpansionReq"
->>>>>>> 4daed3a (Handled conflicts when pulling from dev)
-=======
-	GatewayService_RegisterUser_FullMethodName       = "/gateway.v1.GatewayService/RegisterUser"
-	GatewayService_LoginUser_FullMethodName          = "/gateway.v1.GatewayService/LoginUser"
-	GatewayService_VerifyAccount_FullMethodName      = "/gateway.v1.GatewayService/VerifyAccount"
-	GatewayService_RequestMagicLink_FullMethodName   = "/gateway.v1.GatewayService/RequestMagicLink"
-	GatewayService_VerifyMagicLink_FullMethodName    = "/gateway.v1.GatewayService/VerifyMagicLink"
-	GatewayService_ChangePassword_FullMethodName     = "/gateway.v1.GatewayService/ChangePassword"
-	GatewayService_Verify2FA_FullMethodName          = "/gateway.v1.GatewayService/Verify2FA"
-	GatewayService_CreateFolder_FullMethodName       = "/gateway.v1.GatewayService/CreateFolder"
-	GatewayService_ListFiles_FullMethodName          = "/gateway.v1.GatewayService/ListFiles"
-	GatewayService_RenameFolder_FullMethodName       = "/gateway.v1.GatewayService/RenameFolder"
-	GatewayService_RenameFile_FullMethodName         = "/gateway.v1.GatewayService/RenameFile"
-	GatewayService_ListNotifications_FullMethodName  = "/gateway.v1.GatewayService/ListNotifications"
-	GatewayService_ListExpansionReq_FullMethodName   = "/gateway.v1.GatewayService/ListExpansionReq"
-	GatewayService_CreateExpansionReq_FullMethodName = "/gateway.v1.GatewayService/CreateExpansionReq"
-<<<<<<< HEAD
->>>>>>> f8fd9da ([T-02-06-01] Add s.q. expansion requests)
-=======
-	GatewayService_HandleExpansionReq_FullMethodName = "/gateway.v1.GatewayService/HandleExpansionReq"
-<<<<<<< HEAD
->>>>>>> cf63be8 ([T-02-06-01] Add s.q. admin approve/reject)
-=======
-	GatewayService_ListUsers_FullMethodName          = "/gateway.v1.GatewayService/ListUsers"
->>>>>>> 1a06904 ([T-02-07-01] Admin panel user list)
-=======
 	GatewayService_RegisterUser_FullMethodName         = "/gateway.v1.GatewayService/RegisterUser"
 	GatewayService_LoginUser_FullMethodName            = "/gateway.v1.GatewayService/LoginUser"
 	GatewayService_VerifyAccount_FullMethodName        = "/gateway.v1.GatewayService/VerifyAccount"
@@ -96,19 +41,9 @@ const (
 	GatewayService_ListUsers_FullMethodName            = "/gateway.v1.GatewayService/ListUsers"
 	GatewayService_RequestResetPassword_FullMethodName = "/gateway.v1.GatewayService/RequestResetPassword"
 	GatewayService_VerifyResetPassword_FullMethodName  = "/gateway.v1.GatewayService/VerifyResetPassword"
-<<<<<<< HEAD
->>>>>>> cf53216 (feat(forgotten-password): Implemented WIP version of forgotten password functionality)
-=======
 	GatewayService_GetFileMetadata_FullMethodName      = "/gateway.v1.GatewayService/GetFileMetadata"
-<<<<<<< HEAD
->>>>>>> c3a42e0 ([T-02-08-02] File preview)
-=======
 	GatewayService_Search_FullMethodName               = "/gateway.v1.GatewayService/Search"
-<<<<<<< HEAD
->>>>>>> 6e6217c ([US-02-10] Content Search)
-=======
 	GatewayService_CreateGroup_FullMethodName          = "/gateway.v1.GatewayService/CreateGroup"
->>>>>>> 19689c9 (feat(sharing): implement CreateGroup RPC and update gateway service)
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -246,10 +181,6 @@ func (c *gatewayServiceClient) RenameFolder(ctx context.Context, in *data_storag
 	return out, nil
 }
 
-func (c *gatewayServiceClient) ListNotifications(ctx context.Context, in *notification_service_gen.ListNotificationsRequest, opts ...grpc.CallOption) (*notification_service_gen.ListNotificationsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(notification_service_gen.ListNotificationsResponse)
-	err := c.cc.Invoke(ctx, GatewayService_ListNotifications_FullMethodName, in, out, cOpts...)
 func (c *gatewayServiceClient) RenameFile(ctx context.Context, in *data_storage_service_gen.RenameFileRequest, opts ...grpc.CallOption) (*data_storage_service_gen.RenameFileResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(data_storage_service_gen.RenameFileResponse)
@@ -425,8 +356,6 @@ func (UnimplementedGatewayServiceServer) ListFiles(context.Context, *data_storag
 func (UnimplementedGatewayServiceServer) RenameFolder(context.Context, *data_storage_service_gen.RenameFolderRequest) (*data_storage_service_gen.RenameFolderResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RenameFolder not implemented")
 }
-func (UnimplementedGatewayServiceServer) ListNotifications(context.Context, *notification_service_gen.ListNotificationsRequest) (*notification_service_gen.ListNotificationsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListNotifications not implemented")
 func (UnimplementedGatewayServiceServer) RenameFile(context.Context, *data_storage_service_gen.RenameFileRequest) (*data_storage_service_gen.RenameFileResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RenameFile not implemented")
 }
@@ -661,22 +590,12 @@ func _GatewayService_RenameFolder_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _GatewayService_ListNotifications_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(notification_service_gen.ListNotificationsRequest)
 func _GatewayService_RenameFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(data_storage_service_gen.RenameFileRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(GatewayServiceServer).ListNotifications(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: GatewayService_ListNotifications_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GatewayServiceServer).ListNotifications(ctx, req.(*notification_service_gen.ListNotificationsRequest))
 		return srv.(GatewayServiceServer).RenameFile(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
@@ -917,8 +836,6 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _GatewayService_RenameFolder_Handler,
 		},
 		{
-			MethodName: "ListNotifications",
-			Handler:    _GatewayService_ListNotifications_Handler,
 			MethodName: "RenameFile",
 			Handler:    _GatewayService_RenameFile_Handler,
 		},

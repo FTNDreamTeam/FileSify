@@ -30,42 +30,7 @@ var File_gateway_proto protoreflect.FileDescriptor
 const file_gateway_proto_rawDesc = "" +
 	"\n" +
 	"\rgateway.proto\x12\n" +
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x12user-service.proto\x1a\x1anotification-service.proto2\xe2\n" +
-	"\n" +
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x12user-service.proto2\xc2\n" +
-	"\n" +
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\xd5\f\n" +
->>>>>>> 4daed3a (Handled conflicts when pulling from dev)
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\xe4\r\n" +
->>>>>>> f8fd9da ([T-02-06-01] Add s.q. expansion requests)
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\xf2\x0e\n" +
->>>>>>> cf63be8 ([T-02-06-01] Add s.q. admin approve/reject)
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\xda\x0f\n" +
->>>>>>> 1a06904 ([T-02-07-01] Admin panel user list)
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\x9c\x12\n" +
->>>>>>> cf53216 (feat(forgotten-password): Implemented WIP version of forgotten password functionality)
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\x91\x13\n" +
->>>>>>> c3a42e0 ([T-02-08-02] File preview)
-=======
-	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x12user-service.proto2\xef\x13\n" +
->>>>>>> 6e6217c ([US-02-10] Content Search)
-=======
 	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x15sharing-service.proto\x1a\x12user-service.proto2\xd8\x14\n" +
->>>>>>> 19689c9 (feat(sharing): implement CreateGroup RPC and update gateway service)
 	"\x0eGatewayService\x12u\n" +
 	"\fRegisterUser\x12$.user_service.v1.RegisterUserRequest\x1a%.user_service.v1.RegisterUserResponse\"\x18\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/register\x12i\n" +
 	"\tLoginUser\x12!.user_service.v1.LoginUserRequest\x1a\".user_service.v1.LoginUserResponse\"\x15\x82\xd3\xe4\x93\x02\x0f:\x01*\"\n" +

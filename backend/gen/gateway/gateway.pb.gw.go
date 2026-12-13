@@ -13,6 +13,7 @@ import (
 	"errors"
 	"gen/data-storage-service-gen"
 	"gen/notification-service-gen"
+	"gen/sharing-service-gen"
 	"gen/user-service-gen"
 	"io"
 	"net/http"
@@ -328,9 +329,6 @@ func local_request_GatewayService_RenameFolder_0(ctx context.Context, marshaler 
 	return msg, metadata, err
 }
 
-func request_GatewayService_RenameFile_0(ctx context.Context, marshaler runtime.Marshaler, client GatewayServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
-	var (
-		protoReq data_storage_service_gen.RenameFileRequest
 		metadata runtime.ServerMetadata
 	)
 	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
@@ -363,6 +361,26 @@ func request_GatewayService_ListNotifications_0(ctx context.Context, marshaler r
 	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
+	msg, err := server.ListNotifications(ctx, &protoReq)
+	return msg, metadata, err
+}
+
+func request_GatewayService_RenameFile_0(ctx context.Context, marshaler runtime.Marshaler, client GatewayServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq data_storage_service_gen.RenameFileRequest
+		metadata runtime.ServerMetadata
+	)
+	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, req.Body)
+	}
+		metadata runtime.ServerMetadata
+	)
+	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
 	if req.Body != nil {
 		_, _ = io.Copy(io.Discard, req.Body)
 	}
@@ -378,7 +396,6 @@ func local_request_GatewayService_ListNotifications_0(ctx context.Context, marsh
 	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
-	msg, err := server.ListNotifications(ctx, &protoReq)
 	return msg, metadata, err
 }
 
@@ -602,6 +619,33 @@ func local_request_GatewayService_Search_0(ctx context.Context, marshaler runtim
 	return msg, metadata, err
 }
 
+func request_GatewayService_CreateGroup_0(ctx context.Context, marshaler runtime.Marshaler, client GatewayServiceClient, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq sharing.CreateGroupRequest
+		metadata runtime.ServerMetadata
+	)
+	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, req.Body)
+	}
+	msg, err := client.CreateGroup(ctx, &protoReq, grpc.Header(&metadata.HeaderMD), grpc.Trailer(&metadata.TrailerMD))
+	return msg, metadata, err
+}
+
+func local_request_GatewayService_CreateGroup_0(ctx context.Context, marshaler runtime.Marshaler, server GatewayServiceServer, req *http.Request, pathParams map[string]string) (proto.Message, runtime.ServerMetadata, error) {
+	var (
+		protoReq sharing.CreateGroupRequest
+		metadata runtime.ServerMetadata
+	)
+	if err := marshaler.NewDecoder(req.Body).Decode(&protoReq); err != nil && !errors.Is(err, io.EOF) {
+		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+	msg, err := server.CreateGroup(ctx, &protoReq)
+	return msg, metadata, err
+}
+
 // RegisterGatewayServiceHandlerServer registers the http handlers for service GatewayService to "mux".
 // UnaryRPC     :call GatewayServiceServer directly.
 // StreamingRPC :currently unsupported pending https://github.com/grpc/grpc-go/issues/906.
@@ -808,6 +852,22 @@ func RegisterGatewayServiceHandlerServer(ctx context.Context, mux *runtime.Serve
 		}
 		forward_GatewayService_RenameFolder_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		var stream runtime.ServerTransportStream
+		ctx = grpc.NewContextWithServerTransportStream(ctx, &stream)
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		md.HeaderMD, md.TrailerMD = metadata.Join(md.HeaderMD, stream.Header()), metadata.Join(md.TrailerMD, stream.Trailer())
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+	})
 	mux.Handle(http.MethodPut, pattern_GatewayService_RenameFile_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
 		defer cancel()
@@ -1007,6 +1067,26 @@ func RegisterGatewayServiceHandlerServer(ctx context.Context, mux *runtime.Serve
 			return
 		}
 		forward_GatewayService_Search_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
+	mux.Handle(http.MethodPost, pattern_GatewayService_CreateGroup_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		var stream runtime.ServerTransportStream
+		ctx = grpc.NewContextWithServerTransportStream(ctx, &stream)
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateIncomingContext(ctx, mux, req, "/gateway.v1.GatewayService/CreateGroup", runtime.WithHTTPPathPattern("/api/sharing/group"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := local_request_GatewayService_CreateGroup_0(annotatedContext, inboundMarshaler, server, req, pathParams)
+		md.HeaderMD, md.TrailerMD = metadata.Join(md.HeaderMD, stream.Header()), metadata.Join(md.TrailerMD, stream.Trailer())
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_GatewayService_CreateGroup_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
 
 	return nil
@@ -1235,11 +1315,6 @@ func RegisterGatewayServiceHandlerClient(ctx context.Context, mux *runtime.Serve
 		}
 		forward_GatewayService_RenameFile_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
-	mux.Handle(http.MethodPost, pattern_GatewayService_ListNotifications_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
-		ctx, cancel := context.WithCancel(req.Context())
-		defer cancel()
-		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
-		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/gateway.v1.GatewayService/ListNotifications", runtime.WithHTTPPathPattern("/api/notifications"))
 		if err != nil {
 			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
 			return
@@ -1252,22 +1327,36 @@ func RegisterGatewayServiceHandlerClient(ctx context.Context, mux *runtime.Serve
 		}
 		forward_GatewayService_ListNotifications_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
+<<<<<<< HEAD
+	mux.Handle(http.MethodPost, pattern_GatewayService_ListNotifications_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/gateway.v1.GatewayService/ListNotifications", runtime.WithHTTPPathPattern("/api/notifications"))
+=======
 	mux.Handle(http.MethodGet, pattern_GatewayService_ListExpansionReq_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
 		defer cancel()
 		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
 		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/gateway.v1.GatewayService/ListExpansionReq", runtime.WithHTTPPathPattern("/api/quota/requests"))
+>>>>>>> 4daed3a (Handled conflicts when pulling from dev)
 		if err != nil {
 			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
 			return
 		}
+<<<<<<< HEAD
+=======
 		resp, md, err := request_GatewayService_ListExpansionReq_0(annotatedContext, inboundMarshaler, client, req, pathParams)
+>>>>>>> 4daed3a (Handled conflicts when pulling from dev)
 		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
 		if err != nil {
 			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
 			return
 		}
+<<<<<<< HEAD
+=======
 		forward_GatewayService_ListExpansionReq_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+>>>>>>> 4daed3a (Handled conflicts when pulling from dev)
 	})
 	mux.Handle(http.MethodPost, pattern_GatewayService_CreateExpansionReq_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
@@ -1388,10 +1477,110 @@ func RegisterGatewayServiceHandlerClient(ctx context.Context, mux *runtime.Serve
 		}
 		forward_GatewayService_Search_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
 	})
+	mux.Handle(http.MethodPost, pattern_GatewayService_CreateGroup_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+		ctx, cancel := context.WithCancel(req.Context())
+		defer cancel()
+		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
+		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/gateway.v1.GatewayService/CreateGroup", runtime.WithHTTPPathPattern("/api/sharing/group"))
+		if err != nil {
+			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		resp, md, err := request_GatewayService_CreateGroup_0(annotatedContext, inboundMarshaler, client, req, pathParams)
+		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
+		if err != nil {
+			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
+			return
+		}
+		forward_GatewayService_CreateGroup_0(annotatedContext, mux, outboundMarshaler, w, req, resp, mux.GetForwardResponseOptions()...)
+	})
 	return nil
 }
 
 var (
+<<<<<<< HEAD
+<<<<<<< HEAD
+	pattern_GatewayService_RegisterUser_0      = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "register"}, ""))
+	pattern_GatewayService_LoginUser_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "login"}, ""))
+	pattern_GatewayService_VerifyAccount_0     = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 1, 0, 4, 1, 5, 2}, []string{"api", "verify", "token"}, ""))
+	pattern_GatewayService_RequestMagicLink_0  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"api", "auth", "magic-link", "request"}, ""))
+	pattern_GatewayService_VerifyMagicLink_0   = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"api", "auth", "magic-link", "verify"}, ""))
+	pattern_GatewayService_ChangePassword_0    = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "auth", "password-reset"}, ""))
+	pattern_GatewayService_Verify2FA_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "twofactor", "verify"}, ""))
+	pattern_GatewayService_CreateFolder_0      = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "folder"}, ""))
+	pattern_GatewayService_ListFiles_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "files"}, ""))
+	pattern_GatewayService_RenameFolder_0      = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "folder"}, ""))
+	pattern_GatewayService_RenameFile_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "files"}, ""))
+	pattern_GatewayService_ListNotifications_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "notifications"}, ""))
+<<<<<<< HEAD
+	pattern_GatewayService_RenameFile_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "files"}, ""))
+=======
+	pattern_GatewayService_ListExpansionReq_0  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "quota", "requests"}, ""))
+>>>>>>> 4daed3a (Handled conflicts when pulling from dev)
+)
+
+var (
+	forward_GatewayService_RegisterUser_0      = runtime.ForwardResponseMessage
+	forward_GatewayService_LoginUser_0         = runtime.ForwardResponseMessage
+	forward_GatewayService_VerifyAccount_0     = runtime.ForwardResponseMessage
+	forward_GatewayService_RequestMagicLink_0  = runtime.ForwardResponseMessage
+	forward_GatewayService_VerifyMagicLink_0   = runtime.ForwardResponseMessage
+	forward_GatewayService_ChangePassword_0    = runtime.ForwardResponseMessage
+	forward_GatewayService_Verify2FA_0         = runtime.ForwardResponseMessage
+	forward_GatewayService_CreateFolder_0      = runtime.ForwardResponseMessage
+	forward_GatewayService_ListFiles_0         = runtime.ForwardResponseMessage
+	forward_GatewayService_RenameFolder_0      = runtime.ForwardResponseMessage
+	forward_GatewayService_RenameFile_0        = runtime.ForwardResponseMessage
+	forward_GatewayService_ListNotifications_0 = runtime.ForwardResponseMessage
+<<<<<<< HEAD
+	forward_GatewayService_RenameFile_0        = runtime.ForwardResponseMessage
+=======
+	forward_GatewayService_ListExpansionReq_0  = runtime.ForwardResponseMessage
+>>>>>>> 4daed3a (Handled conflicts when pulling from dev)
+=======
+	pattern_GatewayService_RegisterUser_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "register"}, ""))
+	pattern_GatewayService_LoginUser_0          = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "login"}, ""))
+	pattern_GatewayService_VerifyAccount_0      = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 1, 0, 4, 1, 5, 2}, []string{"api", "verify", "token"}, ""))
+	pattern_GatewayService_RequestMagicLink_0   = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"api", "auth", "magic-link", "request"}, ""))
+	pattern_GatewayService_VerifyMagicLink_0    = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"api", "auth", "magic-link", "verify"}, ""))
+	pattern_GatewayService_ChangePassword_0     = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "auth", "password-reset"}, ""))
+	pattern_GatewayService_Verify2FA_0          = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "twofactor", "verify"}, ""))
+	pattern_GatewayService_CreateFolder_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "folder"}, ""))
+	pattern_GatewayService_ListFiles_0          = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "files"}, ""))
+	pattern_GatewayService_RenameFolder_0       = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "folder"}, ""))
+	pattern_GatewayService_RenameFile_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "files"}, ""))
+	pattern_GatewayService_ListNotifications_0  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "notifications"}, ""))
+	pattern_GatewayService_ListExpansionReq_0   = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "quota", "requests"}, ""))
+	pattern_GatewayService_CreateExpansionReq_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "quota", "request"}, ""))
+	pattern_GatewayService_HandleExpansionReq_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "quota", "handle"}, ""))
+	pattern_GatewayService_ListUsers_0          = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "users"}, ""))
+)
+
+var (
+	forward_GatewayService_RegisterUser_0       = runtime.ForwardResponseMessage
+	forward_GatewayService_LoginUser_0          = runtime.ForwardResponseMessage
+	forward_GatewayService_VerifyAccount_0      = runtime.ForwardResponseMessage
+	forward_GatewayService_RequestMagicLink_0   = runtime.ForwardResponseMessage
+	forward_GatewayService_VerifyMagicLink_0    = runtime.ForwardResponseMessage
+	forward_GatewayService_ChangePassword_0     = runtime.ForwardResponseMessage
+	forward_GatewayService_Verify2FA_0          = runtime.ForwardResponseMessage
+	forward_GatewayService_CreateFolder_0       = runtime.ForwardResponseMessage
+	forward_GatewayService_ListFiles_0          = runtime.ForwardResponseMessage
+	forward_GatewayService_RenameFolder_0       = runtime.ForwardResponseMessage
+	forward_GatewayService_RenameFile_0         = runtime.ForwardResponseMessage
+	forward_GatewayService_ListNotifications_0  = runtime.ForwardResponseMessage
+	forward_GatewayService_ListExpansionReq_0   = runtime.ForwardResponseMessage
+	forward_GatewayService_CreateExpansionReq_0 = runtime.ForwardResponseMessage
+<<<<<<< HEAD
+>>>>>>> f8fd9da ([T-02-06-01] Add s.q. expansion requests)
+=======
+	forward_GatewayService_HandleExpansionReq_0 = runtime.ForwardResponseMessage
+<<<<<<< HEAD
+>>>>>>> cf63be8 ([T-02-06-01] Add s.q. admin approve/reject)
+=======
+	forward_GatewayService_ListUsers_0          = runtime.ForwardResponseMessage
+>>>>>>> 1a06904 ([T-02-07-01] Admin panel user list)
+=======
 	pattern_GatewayService_RegisterUser_0         = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "register"}, ""))
 	pattern_GatewayService_LoginUser_0            = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1}, []string{"api", "login"}, ""))
 	pattern_GatewayService_VerifyAccount_0        = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 1, 0, 4, 1, 5, 2}, []string{"api", "verify", "token"}, ""))
@@ -1412,6 +1601,7 @@ var (
 	pattern_GatewayService_VerifyResetPassword_0  = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"api", "auth", "forgotten-password", "verify"}, ""))
 	pattern_GatewayService_GetFileMetadata_0      = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2, 2, 3}, []string{"api", "storage", "file", "metadata"}, ""))
 	pattern_GatewayService_Search_0               = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "storage", "search"}, ""))
+	pattern_GatewayService_CreateGroup_0          = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 2, 2}, []string{"api", "sharing", "group"}, ""))
 )
 
 var (
@@ -1433,6 +1623,17 @@ var (
 	forward_GatewayService_ListUsers_0            = runtime.ForwardResponseMessage
 	forward_GatewayService_RequestResetPassword_0 = runtime.ForwardResponseMessage
 	forward_GatewayService_VerifyResetPassword_0  = runtime.ForwardResponseMessage
+<<<<<<< HEAD
+>>>>>>> cf53216 (feat(forgotten-password): Implemented WIP version of forgotten password functionality)
+=======
 	forward_GatewayService_GetFileMetadata_0      = runtime.ForwardResponseMessage
+<<<<<<< HEAD
+>>>>>>> c3a42e0 ([T-02-08-02] File preview)
+=======
 	forward_GatewayService_Search_0               = runtime.ForwardResponseMessage
+<<<<<<< HEAD
+>>>>>>> 6e6217c ([US-02-10] Content Search)
+=======
+	forward_GatewayService_CreateGroup_0          = runtime.ForwardResponseMessage
+>>>>>>> 19689c9 (feat(sharing): implement CreateGroup RPC and update gateway service)
 )

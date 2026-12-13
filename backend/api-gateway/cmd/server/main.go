@@ -183,7 +183,7 @@ func main() {
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
 	// Dial sharing-service
-	sharingConn := dialService("sharing-service:"+configs.SHARING_PORT, false)
+	sharingConn := dialService("sharing-service:"+configs.SHARING_PORT, false, configs.RETRY_MAX)
 	defer sharingConn.Close()
 	sharingClient := sharingpb.NewSharingServiceClient(sharingConn)
 

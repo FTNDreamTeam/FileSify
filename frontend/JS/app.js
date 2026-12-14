@@ -2606,4 +2606,116 @@
             }
         });
     })();
+
+        // ---------- Create Group Dialog ----------
+    (function initCreateGroupDialog() {
+        // Element definition
+        const trigger = document.getElementById('newGroupButton');
+        const dialog = document.getElementById('createGroupDialog');
+        if (!trigger || !dialog) return;
+
+        const input = document.getElementById('groupNameInput');
+        const confirmBtn = document.getElementById('createGroupConfirm');
+        const alertEl = document.getElementById('groupAlert');
+
+        // Helper for inline error
+        function showGroupError(msg) {
+            setAlert(alertEl, msg, 'danger');
+        }
+
+        // Open dialog
+        trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            input.value = '';
+            input.classList.remove('is-valid', 'is-invalid');
+            clearAlert(alertEl);
+            dialog.showModal();
+            setTimeout(() => input.focus(), 100);
+        });
+
+        // Cancel + backdrop (uses your shared helper)
+        wireDialogClose(dialog);
+
+        // Enter key submits
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                confirmBtn.click();
+            }
+        });
+
+        // Confirm button
+        confirmBtn.addEventListener('click', async () => {
+            const name = input.value.trim();
+
+            // Basic name validation
+            if (!name) {
+                showGroupError('Please enter a group name.');
+                return;
+            }
+            if (name.length > 50) {
+                showGroupError('Group name is too long (max 50 characters).');
+                return;
+            }
+
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.replace('login.html');
+                return;
+            }
+
+            const originalText = confirmBtn.innerHTML;
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Creating…';
+            clearAlert(alertEl);
+
+            // Send request to the gateway
+            try {
+                const res = await fetch('/api/sharing/group', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token,
+                        ...idemHeaders()
+                    },
+                    body: JSON.stringify({
+                        name: name,
+                        //token: token
+                    })
+                });
+
+                const data = await res.json().catch(() => ({}));
+
+                if (!res.ok) {
+                    // Map gRPC status codes if needed, otherwise use message
+                    if (res.status === 401 || data.code === 16) {
+                        showGroupError('Your session has expired. Please sign in again.');
+                        setTimeout(() => { window.location.href = 'login.html'; }, 1500);
+                        return;
+                    }
+                    if (res.status === 409 || data.code === 6) {
+                        showGroupError('A group with this name already exists.');
+                        return;
+                    }
+                    if (res.status === 400 || data.code === 3) {
+                        showGroupError(data.message || 'Invalid group name.');
+                        return;
+                    }
+                    throw new Error(data.message || `Failed to create group (HTTP ${res.status})`);
+                }
+
+                // Success
+                dialog.close('success');
+                alert(`Group "${data.group.name}" created successfully!`);
+
+                window.dispatchEvent(new CustomEvent('groups-changed'));
+
+            } catch (err) {
+                showGroupError(err.message || 'Network error. Please try again.');
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = originalText;
+            }
+        });
+    })();
 })();

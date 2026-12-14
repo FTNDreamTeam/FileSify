@@ -5,6 +5,7 @@ package gateway.v1;
 import "data-storage-service.proto";
 import "google/api/annotations.proto";
 import "notification-service.proto";
+import "sharing-service.proto";
 import "user-service.proto";
 
 option go_package = "gen/gateway";
@@ -125,12 +126,17 @@ service GatewayService {
   }
 
   rpc GetFileMetadata(storage.v1.GetFileMetadataRequest) returns (storage.v1.FileMetaData) {
-    option (google.api.http) = {
-      get: "/api/storage/file/metadata"
-    };
+    option (google.api.http) = {get: "/api/storage/file/metadata"};
   }
 
   rpc Search(storage.v1.SearchRequest) returns (storage.v1.SearchResponse) {
     option (google.api.http) = {get: "/api/storage/search"};
+  }
+
+  rpc CreateGroup(sharing.CreateGroupRequest) returns (sharing.CreateGroupResponse) {
+    option (google.api.http) = {
+      post: "/api/sharing/group"
+      body: "*"
+    };
   }
 }

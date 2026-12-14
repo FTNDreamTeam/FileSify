@@ -10,6 +10,7 @@ import (
 	storagepb "gen/data-storage-service-gen"
 	pb "gen/gateway"
 	notificationpb "gen/notification-service-gen"
+	sharingpb "gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 	rpcclient "pkg/rpcclient"
 	tlsutil "pkg/tlsutil"
@@ -21,7 +22,10 @@ import (
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 )
 
 type server struct {
@@ -29,6 +33,7 @@ type server struct {
 	userClient         userpb.UserServiceClient
 	storageClient      storagepb.StorageServiceClient
 	notificationClient notificationpb.NotificationServiceClient
+	sharingClient      sharingpb.SharingServiceClient
 }
 
 func (s *server) RegisterUser(ctx context.Context, request *userpb.RegisterUserRequest) (*userpb.RegisterUserResponse, error) {
@@ -116,6 +121,22 @@ func (s *server) Search(ctx context.Context, req *storagepb.SearchRequest) (*sto
 	return s.storageClient.Search(ctx, req)
 }
 
+func (s *server) CreateGroup(ctx context.Context, req *sharingpb.CreateGroupRequest) (*sharingpb.CreateGroupResponse, error) {
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "missing metadata")
+	}
+	auth := md.Get("authorization")
+	if len(auth) == 0 {
+		return nil, status.Error(codes.Unauthenticated, "missing authorization header")
+	}
+	req.Token = strings.TrimPrefix(auth[0], "Bearer ")
+	if req.Token == "" {
+		return nil, status.Error(codes.Unauthenticated, "empty token")
+	}
+	return s.sharingClient.CreateGroup(ctx, req)
+}
+
 func main() {
 	configs := config.LoadConfigs()
 
@@ -161,6 +182,11 @@ func main() {
 	defer notificationConn.Close()
 	notificationClient := notificationpb.NewNotificationServiceClient(notificationConn)
 
+	// Dial sharing-service
+	sharingConn := dialService("sharing-service:"+configs.SHARING_PORT, false, configs.RETRY_MAX)
+	defer sharingConn.Close()
+	sharingClient := sharingpb.NewSharingServiceClient(sharingConn)
+
 	// Secured gRPC server
 	serverCreds, err := tlsutil.GetServerCreds("api-gateway")
 	if err != nil {
@@ -172,6 +198,7 @@ func main() {
 		userClient:         userClient,
 		storageClient:      storageClient,
 		notificationClient: notificationClient,
+		sharingClient:      sharingClient,
 	})
 	reflection.Register(grpcServer)
 	go func() {

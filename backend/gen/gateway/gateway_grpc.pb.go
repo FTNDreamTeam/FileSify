@@ -10,6 +10,7 @@ import (
 	context "context"
 	data_storage_service_gen "gen/data-storage-service-gen"
 	notification_service_gen "gen/notification-service-gen"
+	sharing_service_gen "gen/sharing-service-gen"
 	user_service_gen "gen/user-service-gen"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
@@ -42,6 +43,7 @@ const (
 	GatewayService_VerifyResetPassword_FullMethodName  = "/gateway.v1.GatewayService/VerifyResetPassword"
 	GatewayService_GetFileMetadata_FullMethodName      = "/gateway.v1.GatewayService/GetFileMetadata"
 	GatewayService_Search_FullMethodName               = "/gateway.v1.GatewayService/Search"
+	GatewayService_CreateGroup_FullMethodName          = "/gateway.v1.GatewayService/CreateGroup"
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -68,6 +70,7 @@ type GatewayServiceClient interface {
 	VerifyResetPassword(ctx context.Context, in *user_service_gen.VerifyResetPasswordRequest, opts ...grpc.CallOption) (*user_service_gen.VerifyResetPasswordResponse, error)
 	GetFileMetadata(ctx context.Context, in *data_storage_service_gen.GetFileMetadataRequest, opts ...grpc.CallOption) (*data_storage_service_gen.FileMetaData, error)
 	Search(ctx context.Context, in *data_storage_service_gen.SearchRequest, opts ...grpc.CallOption) (*data_storage_service_gen.SearchResponse, error)
+	CreateGroup(ctx context.Context, in *sharing_service_gen.CreateGroupRequest, opts ...grpc.CallOption) (*sharing_service_gen.CreateGroupResponse, error)
 }
 
 type gatewayServiceClient struct {
@@ -278,6 +281,16 @@ func (c *gatewayServiceClient) Search(ctx context.Context, in *data_storage_serv
 	return out, nil
 }
 
+func (c *gatewayServiceClient) CreateGroup(ctx context.Context, in *sharing_service_gen.CreateGroupRequest, opts ...grpc.CallOption) (*sharing_service_gen.CreateGroupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(sharing_service_gen.CreateGroupResponse)
+	err := c.cc.Invoke(ctx, GatewayService_CreateGroup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GatewayServiceServer is the server API for GatewayService service.
 // All implementations must embed UnimplementedGatewayServiceServer
 // for forward compatibility.
@@ -302,6 +315,7 @@ type GatewayServiceServer interface {
 	VerifyResetPassword(context.Context, *user_service_gen.VerifyResetPasswordRequest) (*user_service_gen.VerifyResetPasswordResponse, error)
 	GetFileMetadata(context.Context, *data_storage_service_gen.GetFileMetadataRequest) (*data_storage_service_gen.FileMetaData, error)
 	Search(context.Context, *data_storage_service_gen.SearchRequest) (*data_storage_service_gen.SearchResponse, error)
+	CreateGroup(context.Context, *sharing_service_gen.CreateGroupRequest) (*sharing_service_gen.CreateGroupResponse, error)
 	mustEmbedUnimplementedGatewayServiceServer()
 }
 
@@ -371,6 +385,9 @@ func (UnimplementedGatewayServiceServer) GetFileMetadata(context.Context, *data_
 }
 func (UnimplementedGatewayServiceServer) Search(context.Context, *data_storage_service_gen.SearchRequest) (*data_storage_service_gen.SearchResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Search not implemented")
+}
+func (UnimplementedGatewayServiceServer) CreateGroup(context.Context, *sharing_service_gen.CreateGroupRequest) (*sharing_service_gen.CreateGroupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateGroup not implemented")
 }
 func (UnimplementedGatewayServiceServer) mustEmbedUnimplementedGatewayServiceServer() {}
 func (UnimplementedGatewayServiceServer) testEmbeddedByValue()                        {}
@@ -753,6 +770,24 @@ func _GatewayService_Search_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_CreateGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(sharing_service_gen.CreateGroupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).CreateGroup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_CreateGroup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).CreateGroup(ctx, req.(*sharing_service_gen.CreateGroupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GatewayService_ServiceDesc is the grpc.ServiceDesc for GatewayService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -839,6 +874,10 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Search",
 			Handler:    _GatewayService_Search_Handler,
+		},
+		{
+			MethodName: "CreateGroup",
+			Handler:    _GatewayService_CreateGroup_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -13,6 +13,7 @@ type Config struct {
 	GATEWAY_PORT         string
 	STORAGE_PORT         string
 	NOTIFICATION_PORT    string
+	SHARING_PORT         string
 	ENABLE_TLS           bool
 	TLS_CERT_PATH        string
 	TLS_KEY_PATH         string
@@ -66,6 +67,7 @@ func LoadConfigs() Config {
 		GATEWAY_PORT:         os.Getenv("GATEWAY_PORT"),
 		STORAGE_PORT:         os.Getenv("STORAGE_PORT"),
 		NOTIFICATION_PORT:    os.Getenv("NOTIFICATION_PORT"),
+		SHARING_PORT:         os.Getenv("SHARING_PORT"),
 		ENABLE_TLS:           enable_tls,
 		TLS_CERT_PATH:        os.Getenv("TLS_CERT_PATH"),
 		TLS_KEY_PATH:         os.Getenv("TLS_KEY_PATH"),

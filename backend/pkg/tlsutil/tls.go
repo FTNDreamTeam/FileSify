@@ -27,7 +27,7 @@ func GetServerCreds(serviceName string) (credentials.TransportCredentials, error
 	tlsConfig := &tls.Config{
 		Certificates: []tls.Certificate{cert},
 		ClientCAs:    caCertPool,
-		ClientAuth:   tls.RequireAndVerifyClientCert, // <--- THE MAGIC LINE
+		ClientAuth:   tls.RequireAndVerifyClientCert,
 		MinVersion:   tls.VersionTLS13,
 	}
 

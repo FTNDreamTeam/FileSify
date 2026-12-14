@@ -12,7 +12,7 @@ export MSYS2_ARG_CONV_EXCL='*'
 
 cd "$(dirname "$0")"
 
-SERVICES="api-gateway user-service data-storage-service notification-service mail-service"
+SERVICES="api-gateway user-service data-storage-service notification-service mail-service sharing-service"
 
 echo "Generating Root CA..."
 openssl genrsa -out ca.key 4096

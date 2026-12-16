@@ -139,4 +139,11 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc AddUser(sharing.AddUserRequest) returns (sharing.AddUserResponse) {
+    option (google.api.http) = {
+      post: "/api/sharing/group/user"
+      body: "*"
+    };
+  }
 }

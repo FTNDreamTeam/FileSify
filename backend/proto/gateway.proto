@@ -146,4 +146,16 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc ListGroups(sharing.ListGroupsRequest) returns (sharing.ListGroupsResponse) {
+    option (google.api.http) = {get: "/api/sharing/groups/list"};
+  }
+
+  rpc GetUserByID(user_service.v1.GetUserByIDRequest) returns (user_service.v1.UserLookupResponse) {
+    option (google.api.http) = {get: "/api/users/id/{user_id}"};
+  }
+
+  rpc GetUserByEmail(user_service.v1.GetUserByEmailRequest) returns (user_service.v1.UserLookupResponse) {
+    option (google.api.http) = {get: "/api/users/email/{email}"};
+  }
 }

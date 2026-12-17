@@ -2718,4 +2718,257 @@
             }
         });
     })();
+        // ---------- Groups list ----------
+    (function initGroupsList() {
+        'use strict';
+
+        const tbody = document.getElementById('groupTableBody');
+        if (!tbody) return;
+
+        const countEl = document.getElementById('groupCount');
+
+        function escapeHtml(s) {
+            return String(s || '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        function formatDate(unix) {
+            const ts = Number(unix);
+            if (!Number.isFinite(ts) || ts <= 0) return '—';
+            return new Date(ts * 1000).toLocaleDateString();
+        }
+
+        async function loadGroups() {
+            const token = localStorage.getItem('token');
+            if (!token) { window.location.replace('login.html'); return; }
+
+            tbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">Loading groups…</td></tr>`;
+
+            try {
+                const res = await fetch('/api/sharing/groups/list', {
+                    method: 'GET',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+
+                if (res.status === 401) {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.replace('login.html');
+                    return;
+                }
+
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(data.message || `HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                const groups = data.groups || [];
+
+                if (countEl) {
+                    countEl.textContent = groups.length === 0
+                        ? 'No groups'
+                        : groups.length + (groups.length === 1 ? ' group' : ' groups');
+                }
+
+                tbody.innerHTML = '';
+
+                if (groups.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">You haven't created any groups yet. Click "New group" to get started.</td></tr>`;
+                    return;
+                }
+
+                groups.forEach(g => {
+                    const memberCount = (g.members || []).length;
+                    const tr = document.createElement('tr');
+                    tr.style.cursor = 'pointer';
+                    tr.innerHTML = `
+                        <td>
+                            <div class="file-name">
+                                <span class="icon folder"><i class="bi bi-people-fill"></i></span>
+                                <div>${escapeHtml(g.name)}</div>
+                            </div>
+                        </td>
+                        <td class="d-none d-md-table-cell text-soft">${memberCount} member${memberCount === 1 ? '' : 's'}</td>
+                        <td class="d-none d-md-table-cell text-soft">${formatDate(g.createdAtUnix)}</td>
+                        <td class="file-actions">
+                            <button class="btn-icon" aria-label="Open group"><i class="bi bi-chevron-right"></i></button>
+                        </td>
+                    `;
+                    tr.addEventListener('click', () => {
+                        window.location.href = 'group-details.html?id=' + encodeURIComponent(g.id);
+                    });
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                if (countEl) countEl.textContent = '—';
+                tbody.innerHTML = `<tr><td colspan="4" class="text-danger p-3">Failed to load groups: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        window.addEventListener('groups-changed', loadGroups);
+        loadGroups();
+    })();
+
+        // ---------- Group details page ----------
+    (function initGroupDetailsPage() {
+        'use strict';
+
+        const membersTbody = document.getElementById('membersTableBody');
+        if (!membersTbody) return;
+
+        const params = new URLSearchParams(window.location.search);
+        const groupId = params.get('id');
+        if (!groupId) {
+            window.location.replace('groups.html');
+            return;
+        }
+
+        const groupTitle = document.getElementById('groupTitle');
+        const groupCrumb = document.getElementById('groupNameCrumb');
+        const memberCountEl = document.getElementById('memberCount');
+
+        const addBtn = document.getElementById('addMemberButton');
+        const dialog = document.getElementById('addMemberDialog');
+        const emailInput = document.getElementById('memberUserIdInput');
+        const confirmBtn = document.getElementById('addMemberConfirm');
+        const alertEl = document.getElementById('addMemberAlert');
+
+        function escapeHtml(s) {
+            return String(s || '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        function formatDate(unix) {
+            const ts = Number(unix);
+            if (!Number.isFinite(ts) || ts <= 0) return '—';
+            return new Date(ts * 1000).toLocaleString();
+        }
+
+        function showError(msg) {
+            setAlert(alertEl, msg, 'danger');
+        }
+
+        async function loadGroup() {
+            const token = localStorage.getItem('token');
+            if (!token) { window.location.replace('login.html'); return; }
+
+            membersTbody.innerHTML = `<tr><td colspan="3" class="text-soft p-3">Loading members…</td></tr>`;
+
+            try {
+                const res = await fetch('/api/sharing/groups/list', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (res.status === 401) { window.location.replace('login.html'); return; }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const data = await res.json();
+                const groups = data.groups || [];
+                const group = groups.find(g => g.id === groupId);
+
+                if (!group) {
+                    groupTitle.textContent = 'Group not found';
+                    membersTbody.innerHTML = `<tr><td colspan="3" class="text-danger p-3">Group not found or you don't have access.</td></tr>`;
+                    return;
+                }
+
+                groupTitle.textContent = group.name;
+                groupCrumb.textContent = group.name;
+                document.title = group.name + ' — FileSify';
+
+                const members = group.members || [];
+                memberCountEl.textContent = members.length + (members.length === 1 ? ' member' : ' members');
+
+                membersTbody.innerHTML = '';
+                if (members.length === 0) {
+                    membersTbody.innerHTML = `<tr><td colspan="3" class="text-soft p-3">No members in this group yet.</td></tr>`;
+                    return;
+                }
+
+                members.forEach(m => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><span style="font-size:.9rem;">${escapeHtml(m.userId)}</span></td>
+                        <td class="d-none d-md-table-cell text-soft"><span style="font-size:.9rem;">${escapeHtml(m.addedBy || '—')}</span></td>
+                        <td class="d-none d-md-table-cell text-soft">${formatDate(m.addedAt)}</td>
+                    `;
+                    membersTbody.appendChild(tr);
+                });
+            } catch (err) {
+                membersTbody.innerHTML = `<tr><td colspan="3" class="text-danger p-3">Failed to load group: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        if (addBtn && dialog) {
+            addBtn.addEventListener('click', () => {
+                emailInput.value = '';
+                clearAlert(alertEl);
+                dialog.showModal();
+                setTimeout(() => emailInput.focus(), 100);
+            });
+
+            wireDialogClose(dialog);
+
+            confirmBtn.addEventListener('click', async () => {
+                const email = emailInput.value.trim().toLowerCase();
+                if (!email) {
+                    showError('Please enter a user email.');
+                    return;
+                }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+                    showError('Please enter a valid email address.');
+                    return;
+                }
+
+                const token = localStorage.getItem('token');
+                if (!token) { window.location.replace('login.html'); return; }
+
+                const original = confirmBtn.innerHTML;
+                confirmBtn.disabled = true;
+                confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Adding…';
+                clearAlert(alertEl);
+
+                try {
+                    const res = await fetch('/api/sharing/group/user', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ' + token,
+                            ...idemHeaders()
+                        },
+                        body: JSON.stringify({
+                            group_id: groupId,
+                            user_id: email
+                        })
+                    });
+
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        if (res.status === 409 || data.code === 6) {
+                            throw new Error('User is already a member of this group.');
+                        }
+                        if (res.status === 404 || data.code === 5) {
+                            throw new Error('User with that email was not found.');
+                        }
+                        if (res.status === 400 || data.code === 3) {
+                            throw new Error(data.message || 'Invalid request.');
+                        }
+                        throw new Error(data.message || `HTTP ${res.status}`);
+                    }
+
+                    dialog.close('success');
+                    await loadGroup();
+                } catch (err) {
+                    showError(err.message || 'Failed to add member.');
+                } finally {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = original;
+                }
+            });
+        }
+
+        loadGroup();
+    })();
 })();

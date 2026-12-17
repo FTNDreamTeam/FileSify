@@ -6,6 +6,7 @@ option go_package = "gen/sharing-service-gen;sharing";
 
 service SharingService {
   rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+  rpc AddUser(AddUserRequest) returns (AddUserResponse);
 }
 
 message Group {
@@ -22,4 +23,21 @@ message CreateGroupRequest {
 
 message CreateGroupResponse {
   Group group = 1;
+}
+
+message AddUserRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message AddUserResponse {
+  string response = 1;
+}
+
+message CheckUserRequest {
+  string user_id = 1;
+}
+
+message CheckUserResponse {
+  bool result = 1;
 }

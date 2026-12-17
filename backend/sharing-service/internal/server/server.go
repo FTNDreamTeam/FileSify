@@ -12,10 +12,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/neo4j/neo4j-go-driver/v5/neo4j"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
 const maxGroupNameLen = 50
+
+const addMemberQuery = `MATCH (owner:User {id: $callerID})-[:OWNS]->(g:Group {id: $groupID}) 
+MERGE (m:User {id: $memberID})
+MERGE (m)-[r:MEMBER_OF]->(g)
+ON CREATE SET r.added_at = $now, r.added_by = $callerID
+RETURN r.added_at AS addedAt`
 
 type SharingServer struct {
 	pb.UnimplementedSharingServiceServer
@@ -124,4 +131,87 @@ func (s *SharingServer) CreateGroup(ctx context.Context, req *pb.CreateGroupRequ
 			CreatedAtUnix: createdAt,
 		},
 	}, nil
+}
+
+func extractToken(ctx context.Context) (token string, err error) {
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		log.Printf(md.String())
+		return "", status.Error(codes.Unauthenticated, "missing metadata")
+	}
+	auth := md.Get("authorization")
+	if len(auth) == 0 {
+		return "", status.Error(codes.Unauthenticated, "missing authorization header")
+	}
+	token = strings.TrimPrefix(auth[0], "Bearer ")
+	if token == "" {
+		return "", status.Error(codes.Unauthenticated, "empty token")
+	}
+
+	return token, nil
+}
+
+func (s *SharingServer) AddUser(ctx context.Context, req *pb.AddUserRequest) (*pb.AddUserResponse, error) {
+	token, err := extractToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	callerId, err := s.authenticate(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	groupId, memberId := req.GetGroupId(), req.GetUserId()
+	if groupId == "" || memberId == "" {
+		return nil, status.Error(codes.InvalidArgument, "Group and User are required")
+	}
+	if memberId == callerId {
+		return nil, status.Error(codes.InvalidArgument, "Owner is already part of group")
+	}
+
+	checkUserResp, err := s.userClient.CheckUser(ctx, &pb.CheckUserRequest{UserId: memberId})
+	if err != nil {
+		return nil, err
+	}
+	if checkUserResp.GetResult() == false {
+		return nil, status.Error(codes.NotFound, "Couldn't find user")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
+	defer session.Close(ctx)
+
+	_, txErr := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, addMemberQuery, map[string]any{
+			"callerID": callerId, "groupID": groupId,
+			"memberID": memberId, "now": time.Now().Unix(),
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		records, err := result.Collect(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(records) == 0 {
+			return nil, status.Error(codes.NotFound, "Group not found")
+		}
+
+		addedAt, _ := records[0].Get("addedAt")
+		if addedAt == nil {
+			return nil, status.Error(codes.AlreadyExists, "User is already a member")
+		}
+		return nil, nil
+	})
+
+	if txErr != nil {
+		if s, ok := status.FromError(txErr); ok && s.Code() != codes.Unknown {
+			return nil, txErr // pass through the NotFound / AlreadyExists you raised above
+		}
+		log.Printf("[AddUser] Neo4j error: %v", txErr)
+		return nil, status.Error(codes.Internal, "Failed to add user to group")
+	}
+
+	return &pb.AddUserResponse{Response: "User created successfully"}, nil
 }

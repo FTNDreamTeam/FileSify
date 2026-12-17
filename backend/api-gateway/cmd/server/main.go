@@ -137,6 +137,10 @@ func (s *server) CreateGroup(ctx context.Context, req *sharingpb.CreateGroupRequ
 	return s.sharingClient.CreateGroup(ctx, req)
 }
 
+func (s *server) AddUser(ctx context.Context, req *sharingpb.AddUserRequest) (*sharingpb.AddUserResponse, error) {
+	return s.sharingClient.AddUser(ctx, req)
+}
+
 func main() {
 	configs := config.LoadConfigs()
 
@@ -146,6 +150,7 @@ func main() {
 		log.Fatalln("Failed to listen:", err)
 	}
 
+	// dialService is used to create new grpc clients
 	dialService := func(target string, cbDisabled bool, retryMax uint) *grpc.ClientConn {
 		conn, err := rpcclient.NewClient(rpcclient.ClientConfig{
 			Target:             target,
@@ -210,9 +215,11 @@ func main() {
 	defer gwConn.Close()
 
 	gwmux := runtime.NewServeMux(
-		// grpc-gateway >= v2.33 drops custom headers by default; explicitly
-		// forward the idempotency key so downstream services can dedup.
 		runtime.WithIncomingHeaderMatcher(func(key string) (string, bool) {
+			log.Printf("Key %v", key)
+			if strings.EqualFold(key, "authorization") {
+				return "authorization", true
+			}
 			if strings.EqualFold(key, "x-idempotency-key") {
 				return "x-idempotency-key", true
 			}

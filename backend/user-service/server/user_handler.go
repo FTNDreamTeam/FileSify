@@ -1045,3 +1045,46 @@ func (s *UserServer) CheckUser(ctx context.Context, req *sharing.CheckUserReques
 
 	return &sharing.CheckUserResponse{Result: count == 1}, nil
 }
+
+func (s *UserServer) GetUserByID(ctx context.Context, req *userpb.GetUserByIDRequest) (*userpb.UserLookupResponse, error) {
+	if req.GetUserId() == "" {
+		return &userpb.UserLookupResponse{Found: false}, nil
+	}
+	objectID, err := primitive.ObjectIDFromHex(req.GetUserId())
+	if err != nil {
+		return &userpb.UserLookupResponse{Found: false}, nil
+	}
+
+	var user db.UserDBModel
+	if err := s.dbCollection.FindOne(ctx, bson.M{"_id": objectID}).Decode(&user); err != nil {
+		return &userpb.UserLookupResponse{Found: false}, nil
+	}
+
+	return &userpb.UserLookupResponse{
+		Id:        user.ID.Hex(),
+		Email:     user.Email,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		Found:     true,
+	}, nil
+}
+
+func (s *UserServer) GetUserByEmail(ctx context.Context, req *userpb.GetUserByEmailRequest) (*userpb.UserLookupResponse, error) {
+	email := strings.ToLower(strings.TrimSpace(req.GetEmail()))
+	if email == "" {
+		return &userpb.UserLookupResponse{Found: false}, nil
+	}
+
+	var user db.UserDBModel
+	if err := s.dbCollection.FindOne(ctx, bson.M{"email": email}).Decode(&user); err != nil {
+		return &userpb.UserLookupResponse{Found: false}, nil
+	}
+
+	return &userpb.UserLookupResponse{
+		Id:        user.ID.Hex(),
+		Email:     user.Email,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		Found:     true,
+	}, nil
+}

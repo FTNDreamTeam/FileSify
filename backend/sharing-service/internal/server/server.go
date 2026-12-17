@@ -170,6 +170,14 @@ func (s *SharingServer) AddUser(ctx context.Context, req *pb.AddUserRequest) (*p
 		return nil, status.Error(codes.InvalidArgument, "Owner is already part of group")
 	}
 
+	checkUserResp, err := s.userClient.CheckUser(ctx, &pb.CheckUserRequest{UserId: memberId})
+	if err != nil {
+		return nil, err
+	}
+	if checkUserResp.GetResult() == false {
+		return nil, status.Error(codes.NotFound, "Couldn't find user")
+	}
+
 	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
 	defer session.Close(ctx)
 

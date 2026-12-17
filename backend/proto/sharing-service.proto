@@ -33,3 +33,11 @@ message AddUserRequest {
 message AddUserResponse {
   string response = 1;
 }
+
+message CheckUserRequest {
+  string user_id = 1;
+}
+
+message CheckUserResponse {
+  bool result = 1;
+}

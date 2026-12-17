@@ -281,6 +281,94 @@ func (x *AddUserResponse) GetResponse() string {
 	return ""
 }
 
+type CheckUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckUserRequest) Reset() {
+	*x = CheckUserRequest{}
+	mi := &file_sharing_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckUserRequest) ProtoMessage() {}
+
+func (x *CheckUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sharing_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckUserRequest.ProtoReflect.Descriptor instead.
+func (*CheckUserRequest) Descriptor() ([]byte, []int) {
+	return file_sharing_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CheckUserRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type CheckUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        bool                   `protobuf:"varint,1,opt,name=result,proto3" json:"result,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckUserResponse) Reset() {
+	*x = CheckUserResponse{}
+	mi := &file_sharing_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckUserResponse) ProtoMessage() {}
+
+func (x *CheckUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sharing_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckUserResponse.ProtoReflect.Descriptor instead.
+func (*CheckUserResponse) Descriptor() ([]byte, []int) {
+	return file_sharing_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *CheckUserResponse) GetResult() bool {
+	if x != nil {
+		return x.Result
+	}
+	return false
+}
+
 var File_sharing_service_proto protoreflect.FileDescriptor
 
 const file_sharing_service_proto_rawDesc = "" +
@@ -300,7 +388,11 @@ const file_sharing_service_proto_rawDesc = "" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"-\n" +
 	"\x0fAddUserResponse\x12\x1a\n" +
-	"\bresponse\x18\x01 \x01(\tR\bresponse2\x98\x01\n" +
+	"\bresponse\x18\x01 \x01(\tR\bresponse\"+\n" +
+	"\x10CheckUserRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"+\n" +
+	"\x11CheckUserResponse\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\bR\x06result2\x98\x01\n" +
 	"\x0eSharingService\x12H\n" +
 	"\vCreateGroup\x12\x1b.sharing.CreateGroupRequest\x1a\x1c.sharing.CreateGroupResponse\x12<\n" +
 	"\aAddUser\x12\x17.sharing.AddUserRequest\x1a\x18.sharing.AddUserResponseB!Z\x1fgen/sharing-service-gen;sharingb\x06proto3"
@@ -317,13 +409,15 @@ func file_sharing_service_proto_rawDescGZIP() []byte {
 	return file_sharing_service_proto_rawDescData
 }
 
-var file_sharing_service_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_sharing_service_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_sharing_service_proto_goTypes = []any{
 	(*Group)(nil),               // 0: sharing.Group
 	(*CreateGroupRequest)(nil),  // 1: sharing.CreateGroupRequest
 	(*CreateGroupResponse)(nil), // 2: sharing.CreateGroupResponse
 	(*AddUserRequest)(nil),      // 3: sharing.AddUserRequest
 	(*AddUserResponse)(nil),     // 4: sharing.AddUserResponse
+	(*CheckUserRequest)(nil),    // 5: sharing.CheckUserRequest
+	(*CheckUserResponse)(nil),   // 6: sharing.CheckUserResponse
 }
 var file_sharing_service_proto_depIdxs = []int32{
 	0, // 0: sharing.CreateGroupResponse.group:type_name -> sharing.Group
@@ -349,7 +443,7 @@ func file_sharing_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sharing_service_proto_rawDesc), len(file_sharing_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

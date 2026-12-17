@@ -4,6 +4,7 @@ package user_service.v1;
 
 import "data-storage-service.proto";
 import "google/date.proto";
+import "sharing-service.proto";
 
 option go_package = "gen/user-service-gen";
 
@@ -28,6 +29,7 @@ service UserService {
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {}
   rpc RequestResetPassword(RequestResetPasswordRequest) returns (RequestResetPasswordResponse) {}
   rpc VerifyResetPassword(VerifyResetPasswordRequest) returns (VerifyResetPasswordResponse) {}
+  rpc CheckUser(sharing.CheckUserRequest) returns (sharing.CheckUserResponse);
 }
 
 message UserProfile {

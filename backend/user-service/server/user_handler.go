@@ -14,6 +14,7 @@ import (
 
 	storagepb "gen/data-storage-service-gen"
 	mailpb "gen/mail-service"
+	"gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency"
@@ -1023,4 +1024,24 @@ func (s *UserServer) verifyResetPassword(ctx context.Context, request *userpb.Ve
 	slog.Info("reset_password_success", "event", "auth.password_reset", "user_id", forgottenPasswordToken.UserId, "status", "success")
 
 	return &userpb.VerifyResetPasswordResponse{}, nil
+}
+
+func (s *UserServer) CheckUser(ctx context.Context, req *sharing.CheckUserRequest) (*sharing.CheckUserResponse, error) {
+	userID := req.GetUserId()
+	if userID == "" {
+		return nil, status.Error(codes.InvalidArgument, "User ID can't be empty")
+	}
+
+	objectID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "Invalid object ID: %v", err)
+	}
+
+	count, err := s.dbCollection.CountDocuments(ctx, bson.M{"_id": objectID, "verified": true}, options.Count().SetLimit(1))
+	if err != nil {
+		log.Printf("[user_handler:1042]Mongo couldn't count documents: %v", err)
+		return nil, status.Errorf(codes.Internal, "Internal user DB error: %v", err)
+	}
+
+	return &sharing.CheckUserResponse{Result: count == 1}, nil
 }

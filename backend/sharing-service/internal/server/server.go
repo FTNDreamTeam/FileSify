@@ -38,12 +38,8 @@ ORDER BY g.name`
 const removeMemberQuery = `MATCH(g:Group {id: $groupID})
 OPTIONAL MATCH (owner:User {id: $callerID})-[o:OWNS]->(g)
 OPTIONAL MATCH (m:User {id: $memberID})-[r:MEMBER_OF]->(g)
-CALL {
-	WITH o, r
-	WHERE o IS NOT NULL AND r IS NOT NULL
-	DELETE r
-}
-RETURN o AS isOwner, r as memberRel`
+FOREACH (_ IN CASE WHEN o IS NOT NULL AND r IS NOT NULL THEN [1] ELSE [] END | DELETE r)
+RETURN o AS isOwner, r AS memberRel`
 
 type SharingServer struct {
 	pb.UnimplementedSharingServiceServer

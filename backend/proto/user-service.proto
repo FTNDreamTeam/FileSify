@@ -30,6 +30,8 @@ service UserService {
   rpc RequestResetPassword(RequestResetPasswordRequest) returns (RequestResetPasswordResponse) {}
   rpc VerifyResetPassword(VerifyResetPasswordRequest) returns (VerifyResetPasswordResponse) {}
   rpc CheckUser(sharing.CheckUserRequest) returns (sharing.CheckUserResponse);
+  rpc GetUserByID(GetUserByIDRequest) returns (UserLookupResponse);
+  rpc GetUserByEmail(GetUserByEmailRequest) returns (UserLookupResponse);
 }
 
 message UserProfile {
@@ -207,4 +209,20 @@ message ListUsersRequest {}
 
 message ListUsersResponse {
   repeated UserProfile users = 1;
+}
+
+message GetUserByIDRequest {
+  string user_id = 1;
+}
+
+message GetUserByEmailRequest {
+  string email = 1;
+}
+
+message UserLookupResponse {
+  string id = 1;
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  bool found = 5;
 }

@@ -24,6 +24,17 @@ MERGE (m)-[r:MEMBER_OF]->(g)
 ON CREATE SET r.added_at = $now, r.added_by = $callerID
 RETURN r.added_at AS addedAt`
 
+const listGroupsQuery = `
+MATCH (u:User {id: $callerID})-[:OWNS]->(g:Group)
+OPTIONAL MATCH (m:User)-[r:MEMBER_OF]->(g)
+WITH g, collect(DISTINCT {
+	user_id: m.id,
+	added_at: r.added_at,
+	added_by: r.added_by
+}) AS members
+RETURN g.id AS id, g.name AS name, g.created_at AS created_at, members
+ORDER BY g.name`
+
 type SharingServer struct {
 	pb.UnimplementedSharingServiceServer
 	neo4j      neo4j.DriverWithContext
@@ -133,7 +144,7 @@ func (s *SharingServer) CreateGroup(ctx context.Context, req *pb.CreateGroupRequ
 	}, nil
 }
 
-func extractToken(ctx context.Context) (token string, err error) {
+func extractToken(ctx context.Context) (string, error) {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
 		log.Printf(md.String())
@@ -143,7 +154,7 @@ func extractToken(ctx context.Context) (token string, err error) {
 	if len(auth) == 0 {
 		return "", status.Error(codes.Unauthenticated, "missing authorization header")
 	}
-	token = strings.TrimPrefix(auth[0], "Bearer ")
+	token := strings.TrimPrefix(auth[0], "Bearer ")
 	if token == "" {
 		return "", status.Error(codes.Unauthenticated, "empty token")
 	}
@@ -162,20 +173,20 @@ func (s *SharingServer) AddUser(ctx context.Context, req *pb.AddUserRequest) (*p
 		return nil, err
 	}
 
-	groupId, memberId := req.GetGroupId(), req.GetUserId()
-	if groupId == "" || memberId == "" {
-		return nil, status.Error(codes.InvalidArgument, "Group and User are required")
-	}
-	if memberId == callerId {
-		return nil, status.Error(codes.InvalidArgument, "Owner is already part of group")
+	groupId := req.GetGroupId()
+	memberEmail := strings.ToLower(strings.TrimSpace(req.GetUserId()))
+	if groupId == "" || memberEmail == "" {
+		return nil, status.Error(codes.InvalidArgument, "Group and User email are required")
 	}
 
-	checkUserResp, err := s.userClient.CheckUser(ctx, &pb.CheckUserRequest{UserId: memberId})
-	if err != nil {
-		return nil, err
+	lookup, err := s.userClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: memberEmail})
+	if err != nil || !lookup.GetFound() || lookup.GetId() == "" {
+		return nil, status.Error(codes.NotFound, "Couldn't find user with that email")
 	}
-	if checkUserResp.GetResult() == false {
-		return nil, status.Error(codes.NotFound, "Couldn't find user")
+	memberId := lookup.GetId()
+
+	if memberId == callerId {
+		return nil, status.Error(codes.InvalidArgument, "Owner is already part of group")
 	}
 
 	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
@@ -213,5 +224,93 @@ func (s *SharingServer) AddUser(ctx context.Context, req *pb.AddUserRequest) (*p
 		return nil, status.Error(codes.Internal, "Failed to add user to group")
 	}
 
-	return &pb.AddUserResponse{Response: "User created successfully"}, nil
+	return &pb.AddUserResponse{Response: "User added to group successfully"}, nil
+}
+
+func (s *SharingServer) ListGroups(ctx context.Context, req *pb.ListGroupsRequest) (*pb.ListGroupsResponse, error) {
+	token, err := extractToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	callerID, err := s.authenticate(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	emailCache := map[string]string{}
+	resolveEmail := func(uid string) string {
+		if uid == "" {
+			return ""
+		}
+		if e, ok := emailCache[uid]; ok {
+			return e
+		}
+		lookup, err := s.userClient.GetUserByID(ctx, &userpb.GetUserByIDRequest{UserId: uid})
+		if err == nil && lookup.GetFound() && lookup.GetEmail() != "" {
+			emailCache[uid] = lookup.GetEmail()
+			return lookup.GetEmail()
+		}
+		emailCache[uid] = uid
+		return uid
+	}
+
+	result, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		res, err := tx.Run(ctx, listGroupsQuery, map[string]any{"callerID": callerID})
+		if err != nil {
+			return nil, err
+		}
+
+		var groups []*pb.Group
+		for res.Next(ctx) {
+			rec := res.Record()
+			id, _ := rec.Get("id")
+			name, _ := rec.Get("name")
+			createdAt, _ := rec.Get("created_at")
+			membersRaw, _ := rec.Get("members")
+
+			group := &pb.Group{
+				Id:            id.(string),
+				Name:          name.(string),
+				OwnerId:       resolveEmail(callerID),
+				CreatedAtUnix: createdAt.(int64),
+			}
+
+			if membersList, ok := membersRaw.([]any); ok {
+				for _, item := range membersList {
+					if m, ok := item.(map[string]any); ok {
+						if uid, ok := m["user_id"].(string); ok && uid != "" {
+							member := &pb.GroupMember{UserId: resolveEmail(uid)}
+							if at, ok := m["added_at"].(int64); ok {
+								member.AddedAt = at
+							}
+							if ab, ok := m["added_by"].(string); ok && ab != "" {
+								member.AddedBy = resolveEmail(ab)
+							}
+							group.Members = append(group.Members, member)
+						}
+					}
+				}
+			}
+			groups = append(groups, group)
+		}
+		if err := res.Err(); err != nil {
+			return nil, err
+		}
+		return groups, nil
+	})
+
+	if err != nil {
+		log.Printf("[ListGroups] Neo4j error: %v", err)
+		return nil, status.Error(codes.Internal, "Failed to list groups")
+	}
+
+	groups := result.([]*pb.Group)
+	if groups == nil {
+		groups = []*pb.Group{}
+	}
+
+	return &pb.ListGroupsResponse{Groups: groups}, nil
 }

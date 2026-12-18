@@ -141,6 +141,18 @@ func (s *server) AddUser(ctx context.Context, req *sharingpb.AddUserRequest) (*s
 	return s.sharingClient.AddUser(ctx, req)
 }
 
+func (s *server) ListGroups(ctx context.Context, req *sharingpb.ListGroupsRequest) (*sharingpb.ListGroupsResponse, error) {
+	return s.sharingClient.ListGroups(ctx, req)
+}
+
+func (s *server) GetUserByID(ctx context.Context, req *userpb.GetUserByIDRequest) (*userpb.UserLookupResponse, error) {
+	return s.userClient.GetUserByID(ctx, req)
+}
+
+func (s *server) GetUserByEmail(ctx context.Context, req *userpb.GetUserByEmailRequest) (*userpb.UserLookupResponse, error) {
+	return s.userClient.GetUserByEmail(ctx, req)
+}
+
 func main() {
 	configs := config.LoadConfigs()
 

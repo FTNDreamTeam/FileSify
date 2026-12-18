@@ -146,4 +146,8 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc ListGroups(sharing.ListGroupsRequest) returns (sharing.ListGroupsResponse) {
+    option (google.api.http) = {get: "/api/sharing/groups/list"};
+  }
 }

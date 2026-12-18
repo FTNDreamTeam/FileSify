@@ -35,6 +35,16 @@ WITH g, collect(DISTINCT {
 RETURN g.id AS id, g.name AS name, g.created_at AS created_at, members
 ORDER BY g.name`
 
+const removeMemberQuery = `MATCH(g:Group {id: $groupID})
+OPTIONAL MATCH (owner:User {id: $callerID})-[o:OWNS]->(g)
+OPTIONAL MATCH (m:User {id: $memberID})-[r:MEMBER_OF]->(g)
+CALL {
+	WITH o, r
+	WHERE o IS NOT NULL AND r IS NOT NULL
+	DELETE r
+}
+RETURN o AS isOwner, r as memberRel`
+
 type SharingServer struct {
 	pb.UnimplementedSharingServiceServer
 	neo4j      neo4j.DriverWithContext
@@ -147,7 +157,6 @@ func (s *SharingServer) CreateGroup(ctx context.Context, req *pb.CreateGroupRequ
 func extractToken(ctx context.Context) (string, error) {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
-		log.Printf(md.String())
 		return "", status.Error(codes.Unauthenticated, "missing metadata")
 	}
 	auth := md.Get("authorization")
@@ -313,4 +322,78 @@ func (s *SharingServer) ListGroups(ctx context.Context, req *pb.ListGroupsReques
 	}
 
 	return &pb.ListGroupsResponse{Groups: groups}, nil
+}
+
+func (s *SharingServer) RemoveMember(ctx context.Context, req *pb.RemoveMemberRequest) (*pb.RemoveMemberResponse, error) {
+	token, err := extractToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	callerId, err := s.authenticate(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	groupId := req.GetGroupId()
+	memberEmail := strings.ToLower(strings.TrimSpace(req.GetUserId()))
+	if groupId == "" || memberEmail == "" {
+		return nil, status.Error(codes.InvalidArgument, "Group and User email are required")
+	}
+
+	lookup, err := s.userClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: memberEmail})
+	if err != nil {
+		log.Printf("[RemoveMember] userClient error: %v", err)
+		return nil, status.Error(codes.Internal, "Failed to look up user")
+	}
+	if !lookup.GetFound() || lookup.GetId() == "" {
+		return nil, status.Error(codes.NotFound, "Couldn't find user with that email")
+	}
+	memberId := lookup.GetId()
+
+	if memberId == callerId {
+		return nil, status.Error(codes.InvalidArgument, "Can't remove the owner")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
+	defer session.Close(ctx)
+
+	_, txErr := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, removeMemberQuery, map[string]any{
+			"callerID": callerId, "groupID": groupId,
+			"memberID": memberId,
+		})
+		if err != nil {
+			return nil, err
+		}
+
+		records, err := result.Collect(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(records) == 0 {
+			return nil, status.Error(codes.NotFound, "Group not found")
+		}
+
+		isOwner, _ := records[0].Get("isOwner")
+		if isOwner == nil {
+			return nil, status.Error(codes.PermissionDenied, "Only the group owner can remove members")
+		}
+
+		memberRel, _ := records[0].Get("memberRel")
+		if memberRel == nil {
+			return nil, status.Error(codes.NotFound, "Couldn't find user in group")
+		}
+		return nil, nil
+	})
+
+	if txErr != nil {
+		if s, ok := status.FromError(txErr); ok && s.Code() != codes.Unknown {
+			return nil, txErr
+		}
+		log.Printf("[RemoveUser] Neo4j error: %v", txErr)
+		return nil, status.Error(codes.Internal, "Failed to remove user from the group")
+	}
+
+	return &pb.RemoveMemberResponse{Message: "User removed from the group successfully"}, nil
 }

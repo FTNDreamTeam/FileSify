@@ -2037,6 +2037,14 @@
         const searchInput = document.getElementById('navSearchInput');
         let searchTimeout = null;
 
+        // Hide/show the "Shared with me" card during search
+        function setSharedCardVisible(visible) {
+            const sharedTbody = document.getElementById('sharedFileTableBody');
+            if (!sharedTbody) return;
+            const sharedCard = sharedTbody.closest('.file-card');
+            if (sharedCard) sharedCard.style.display = visible ? '' : 'none';
+        }
+
         if (searchInput) {
             searchInput.addEventListener('input', (e) => {
                 const query = e.target.value.trim();
@@ -2044,11 +2052,22 @@
                 // Clear previous timer
                 if (searchTimeout) clearTimeout(searchTimeout);
 
-                // If empty, reload the normal folder view
+                // Empty query → show shared section again + reload both views
                 if (query === '') {
+                    setSharedCardVisible(true);
                     load(currentFolderPath, false);
+
+                    // Restore shared view — preserve position if user was browsing a folder
+                    if (sharedFolderPath) {
+                        openSharedFolder(sharedFolderPath);
+                    } else {
+                        loadSharedWithMe();
+                    }
                     return;
                 }
+
+                // Non-empty query → hide shared section immediately, then search
+                setSharedCardVisible(false);
 
                 // Wait 300ms after user stops typing to hit the API
                 searchTimeout = setTimeout(() => performSearch(query), 300);

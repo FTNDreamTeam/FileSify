@@ -7,6 +7,7 @@ import (
 	"time"
 
 	pb "gen/data-storage-service-gen"
+	sharingpb "gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/config"
@@ -82,6 +83,11 @@ func main() {
 	defer userConn.Close()
 	userClient := userpb.NewUserServiceClient(userConn)
 
+	// Secured client connection to sharing-service
+	sharingConn := dialService("sharing-service:" + configs.SHARING_PORT)
+	defer sharingConn.Close()
+	sharingClient := sharingpb.NewSharingServiceClient(sharingConn)
+
 	//Metadata DB
 	mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(configs.METADATA_URI))
 
@@ -133,7 +139,7 @@ func main() {
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
 
-	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl, esClient)
+	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl, esClient, sharingClient)
 
 	pb.RegisterStorageServiceServer(grpcServer, storageServer)
 	reflection.Register(grpcServer)

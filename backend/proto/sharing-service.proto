@@ -9,6 +9,12 @@ service SharingService {
   rpc AddUser(AddUserRequest) returns (AddUserResponse);
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+  rpc ShareResource(ShareResourceRequest) returns (ShareResourceResponse);
+  rpc ListAccessibleResources(ListAccessibleResourcesRequest) returns (ListAccessibleResourcesResponse);
+  rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
+  rpc ListGroupMembers(ListGroupMembersRequest) returns (ListGroupMembersResponse);
+  rpc ListUserGroups(ListUserGroupsRequest) returns (ListUserGroupsResponse);
+  rpc ListResourceAccessors(ListResourceAccessorsRequest) returns (ListResourceAccessorsResponse);
 }
 
 message GroupMember {
@@ -64,4 +70,66 @@ message RemoveMemberRequest {
 
 message RemoveMemberResponse {
   string message = 1;
+}
+
+message ShareResourceRequest {
+  string owner_id = 1;
+  string resource_id = 2;
+  string resource_kind = 3;   // "file" or "folder"
+  string target_kind = 4;     // "group" (user shares later)
+  string target_id = 5;
+  string resource_name = 6;
+}
+
+message ShareResourceResponse {
+  string message = 1;
+}
+
+message ListAccessibleResourcesRequest {
+  string user_id = 1;
+}
+
+message AccessibleResource {
+  string id = 1;
+  string name = 2;
+  string kind = 3;            // "file" or "folder"
+  string owner_id = 4;
+}
+
+message ListAccessibleResourcesResponse {
+  repeated AccessibleResource resources = 1;
+}
+
+message CheckAccessRequest {
+  string user_id = 1;
+  string resource_id = 2;
+}
+
+message CheckAccessResponse {
+  bool allowed = 1;
+}
+
+message ListGroupMembersRequest {
+  string group_id = 1;
+}
+
+message ListGroupMembersResponse {
+  repeated string user_ids = 1;
+}
+
+message ListUserGroupsRequest {
+  string user_id = 1;
+}
+
+message ListUserGroupsResponse {
+  repeated string group_ids = 1;
+}
+
+message ListResourceAccessorsRequest {
+  string resource_id = 1;
+}
+
+message ListResourceAccessorsResponse {
+  repeated string user_ids = 1;
+  repeated string group_ids = 2;
 }

@@ -154,4 +154,15 @@ service GatewayService {
   rpc RemoveMember(sharing.RemoveMemberRequest) returns (sharing.RemoveMemberResponse) {
     option (google.api.http) = {delete: "/api/sharing/group/{group_id}/users/{user_id}"};
   }
+
+  rpc ListSharedWithMe(storage.v1.ListSharedWithMeRequest) returns (storage.v1.ListSharedWithMeResponse) {
+    option (google.api.http) = {get: "/api/storage/shared"};
+  }
+
+  rpc ShareFile(storage.v1.ShareFileRequest) returns (storage.v1.ShareFileResponse) {
+    option (google.api.http) = {
+      post: "/api/storage/share"
+      body: "*"
+    };
+  }
 }

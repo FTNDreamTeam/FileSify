@@ -287,6 +287,31 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Shared with me section -->
+        <div class="file-card" style="margin-top: 1.5rem;">
+            <div class="file-header">
+                <div>
+                    <h6 class="mt-1 mb-0"><i class="bi bi-people me-2"></i>Shared with me</h6>
+                    <p class="text-soft mb-0" style="font-size:.85rem;">Files others have shared with you via groups.</p>
+                </div>
+                <div class="text-soft small" id="sharedFileCount">-</div>
+            </div>
+
+            <table class="file-table">
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th class="d-none d-md-table-cell">Size</th>
+                    <th class="d-none d-md-table-cell">Shared by</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody id="sharedFileTableBody">
+                <tr><td colspan="4" class="text-soft p-3">Loading…</td></tr>
+                </tbody>
+            </table>
+        </div>
     </main>
 </div>
 <dialog class="dialog" id="logoutDialog" aria-labelledby="logoutDialogTitle">
@@ -490,6 +515,31 @@
         <button type="button" class="btn btn-outline-brand rounded-pill px-3" data-dialog-close>Close</button>
     </div>
 </dialog>
+<!-- Share File Dialog -->
+<dialog class="dialog" id="shareFileDialog" aria-labelledby="shareFileTitle">
+    <div class="dialog-header">
+        <h2 class="dialog-title" id="shareFileTitle">Share file</h2>
+        <button type="button" class="dialog-close" data-dialog-close aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+    <div class="dialog-body" style="text-align: left;">
+        <div id="shareAlert" class="alert d-none mb-3" role="alert"></div>
+        <p class="mb-2">Sharing: <strong id="shareFileName"></strong></p>
+        <label for="shareGroupSelect" class="form-label">Select a group</label>
+        <select class="form-select" id="shareGroupSelect" required>
+            <option value="">Loading groups…</option>
+        </select>
+        <div class="field-hint mt-1">All members of the selected group will gain access to this file.</div>
+    </div>
+    <div class="dialog-footer">
+        <button type="button" class="btn btn-outline-brand rounded-pill px-3" data-dialog-close>Cancel</button>
+        <button type="button" class="btn btn-brand rounded-pill px-3" id="shareFileConfirm">
+            <i class="bi bi-share me-1"></i> Share
+        </button>
+    </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../JS/app.js"></script>
 <script>

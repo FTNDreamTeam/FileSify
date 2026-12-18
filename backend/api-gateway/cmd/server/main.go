@@ -145,12 +145,8 @@ func (s *server) ListGroups(ctx context.Context, req *sharingpb.ListGroupsReques
 	return s.sharingClient.ListGroups(ctx, req)
 }
 
-func (s *server) GetUserByID(ctx context.Context, req *userpb.GetUserByIDRequest) (*userpb.UserLookupResponse, error) {
-	return s.userClient.GetUserByID(ctx, req)
-}
-
-func (s *server) GetUserByEmail(ctx context.Context, req *userpb.GetUserByEmailRequest) (*userpb.UserLookupResponse, error) {
-	return s.userClient.GetUserByEmail(ctx, req)
+func (s *server) RemoveMember(ctx context.Context, req *sharingpb.RemoveMemberRequest) (*sharingpb.RemoveMemberResponse, error) {
+	return s.sharingClient.RemoveMember(ctx, req)
 }
 
 func main() {

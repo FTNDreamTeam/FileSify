@@ -150,4 +150,8 @@ service GatewayService {
   rpc ListGroups(sharing.ListGroupsRequest) returns (sharing.ListGroupsResponse) {
     option (google.api.http) = {get: "/api/sharing/groups/list"};
   }
+
+  rpc RemoveMember(sharing.RemoveMemberRequest) returns (sharing.RemoveMemberResponse) {
+    option (google.api.http) = {delete: "/api/sharing/group/{group_id}/users/{user_id}"};
+  }
 }

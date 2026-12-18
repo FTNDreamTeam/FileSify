@@ -1099,8 +1099,11 @@ func (s *StorageServer) ShareFile(ctx context.Context, req *pb.ShareFileRequest)
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
-	if req.GetFileId() == "" || req.GetGroupId() == "" {
-		return nil, status.Error(codes.InvalidArgument, "file_id and group_id are required")
+	if req.GetFileId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "file_id is required")
+	}
+	if req.GetGroupId() == "" && req.GetUserEmail() == "" {
+		return nil, status.Error(codes.InvalidArgument, "group_id or user_email is required")
 	}
 	if s.SharingClient == nil {
 		return nil, status.Error(codes.Unavailable, "sharing service not configured")
@@ -1126,13 +1129,33 @@ func (s *StorageServer) ShareFile(ctx context.Context, req *pb.ShareFileRequest)
 		return nil, status.Error(codes.Internal, "metadata lookup failed")
 	}
 
+	// Resolve target — user_email takes precedence over group_id
+	var targetKind, targetID, successMsg string
+	if req.GetUserEmail() != "" {
+		email := strings.ToLower(strings.TrimSpace(req.GetUserEmail()))
+		lookup, err := s.UserClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: email})
+		if err != nil || !lookup.GetFound() || lookup.GetId() == "" {
+			return nil, status.Error(codes.NotFound, "user with that email not found")
+		}
+		if lookup.GetId() == userID {
+			return nil, status.Error(codes.InvalidArgument, "you cannot share a file with yourself")
+		}
+		targetKind = "user"
+		targetID = lookup.GetId()
+		successMsg = "file shared with user"
+	} else {
+		targetKind = "group"
+		targetID = req.GetGroupId()
+		successMsg = "file shared with group"
+	}
+
 	// Create the share edge in Neo4j
 	_, err = s.SharingClient.ShareResource(ctx, &sharingpb.ShareResourceRequest{
 		OwnerId:      userID,
 		ResourceId:   req.GetFileId(),
 		ResourceKind: "file",
-		TargetKind:   "group",
-		TargetId:     req.GetGroupId(),
+		TargetKind:   targetKind,
+		TargetId:     targetID,
 		ResourceName: meta.Name,
 	})
 	if err != nil {
@@ -1141,16 +1164,21 @@ func (s *StorageServer) ShareFile(ctx context.Context, req *pb.ShareFileRequest)
 	}
 
 	// Rebuild ES document with updated accessible_by list
-	// Principals = owner + all groups that now have access to this file
 	accessorsResp, err := s.SharingClient.ListResourceAccessors(ctx, &sharingpb.ListResourceAccessorsRequest{
 		ResourceId: req.GetFileId(),
 	})
 	if err != nil {
 		log.Printf("WARN: share: failed to fetch resource accessors: %v", err)
-		// Fallback: use FileMeta + new groupId
-		accessorsResp = &sharingpb.ListResourceAccessorsResponse{
-			UserIds:  []string{userID},
-			GroupIds: []string{req.GetGroupId()},
+		// Fallback — at minimum, ensure owner + new target are in the list
+		if targetKind == "user" {
+			accessorsResp = &sharingpb.ListResourceAccessorsResponse{
+				UserIds: []string{userID, targetID},
+			}
+		} else {
+			accessorsResp = &sharingpb.ListResourceAccessorsResponse{
+				UserIds:  []string{userID},
+				GroupIds: []string{targetID},
+			}
 		}
 	}
 
@@ -1165,7 +1193,7 @@ func (s *StorageServer) ShareFile(ctx context.Context, req *pb.ShareFileRequest)
 		}
 	}
 
-	return &pb.ShareFileResponse{Message: "file shared with group"}, nil
+	return &pb.ShareFileResponse{Message: successMsg}, nil
 }
 
 func (s *StorageServer) ListSharedWithMe(ctx context.Context, req *pb.ListSharedWithMeRequest) (*pb.ListSharedWithMeResponse, error) {
@@ -1321,8 +1349,11 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 	if err != nil {
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
-	if req.GetFolderId() == "" || req.GetGroupId() == "" {
-		return nil, status.Error(codes.InvalidArgument, "folder_id and group_id are required")
+	if req.GetFolderId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "folder_id is required")
+	}
+	if req.GetGroupId() == "" && req.GetUserEmail() == "" {
+		return nil, status.Error(codes.InvalidArgument, "group_id or user_email is required")
 	}
 	if s.SharingClient == nil {
 		return nil, status.Error(codes.Unavailable, "sharing service not configured")
@@ -1348,7 +1379,27 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 		return nil, status.Error(codes.Internal, "metadata lookup failed")
 	}
 
-	folderPath := folderMeta.Path // e.g. "userID/docs/"
+	folderPath := folderMeta.Path
+
+	// Resolve target — user_email takes precedence over group_id
+	var targetKind, targetID, successMsg string
+	if req.GetUserEmail() != "" {
+		email := strings.ToLower(strings.TrimSpace(req.GetUserEmail()))
+		lookup, err := s.UserClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: email})
+		if err != nil || !lookup.GetFound() || lookup.GetId() == "" {
+			return nil, status.Error(codes.NotFound, "user with that email not found")
+		}
+		if lookup.GetId() == userID {
+			return nil, status.Error(codes.InvalidArgument, "you cannot share a folder with yourself")
+		}
+		targetKind = "user"
+		targetID = lookup.GetId()
+		successMsg = "folder shared with user"
+	} else {
+		targetKind = "group"
+		targetID = req.GetGroupId()
+		successMsg = "folder shared with group"
+	}
 
 	// Helper to share one resource and refresh its ES accessible_by
 	shareAndIndex := func(resourceID, resourceKind, resourceName string) {
@@ -1356,8 +1407,8 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 			OwnerId:      userID,
 			ResourceId:   resourceID,
 			ResourceKind: resourceKind,
-			TargetKind:   "group",
-			TargetId:     req.GetGroupId(),
+			TargetKind:   targetKind,
+			TargetId:     targetID,
 			ResourceName: resourceName,
 		})
 		if err != nil {
@@ -1401,7 +1452,7 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 	// 1. Share the folder itself
 	shareAndIndex(req.GetFolderId(), "folder", path.Base(strings.TrimSuffix(folderPath, "/")))
 
-	// 2. Share all descendant files (path prefix match on MongoDB `path` field)
+	// 2. Share all descendant files
 	escaped := regexp.QuoteMeta(folderPath)
 	prefixRegex := bson.M{"$regex": "^" + escaped}
 
@@ -1417,13 +1468,13 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 		log.Printf("share-folder: file find failed: %v", err)
 	}
 
-	// 3. Share all descendant subfolders (path prefix match on MongoDB `name` field — that's where Path lives in FolderMeta)
+	// 3. Share all descendant subfolders
 	if folderCursor, err := s.FolderMeta.Find(ctx, bson.M{"name": prefixRegex}); err == nil {
 		for folderCursor.Next(ctx) {
 			var f db.FolderMeta
 			if folderCursor.Decode(&f) == nil {
 				if f.ID == folderObjID {
-					continue // skip the folder itself — already shared above
+					continue
 				}
 				shareAndIndex(f.ID.Hex(), "folder", path.Base(strings.TrimSuffix(f.Path, "/")))
 			}
@@ -1433,7 +1484,7 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 		log.Printf("share-folder: folder find failed: %v", err)
 	}
 
-	return &pb.ShareFolderResponse{Message: "folder shared with group"}, nil
+	return &pb.ShareFolderResponse{Message: successMsg}, nil
 }
 
 // mustObjectID returns the ObjectID or an empty one — used only for Mongo lookups in the share loop

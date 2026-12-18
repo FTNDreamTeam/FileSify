@@ -43,22 +43,6 @@ FOREACH (_ IN CASE WHEN o IS NOT NULL AND r IS NOT NULL THEN [1] ELSE [] END | D
 RETURN o AS isOwner, r AS memberRel`
 
 const shareResourceQuery = `
-MATCH (g:Group {id: $targetID})
-MERGE (f:File {id: $resourceID})
-  ON CREATE SET f.name = $resourceName, f.owner_id = $ownerID, f.created_at = $now
-MERGE (g)-[r:CAN_ACCESS]->(f)
-  ON CREATE SET r.shared_at = $now, r.shared_by = $ownerID
-RETURN r.shared_at AS sharedAt`
-
-const listAccessibleResourcesQuery = `
-MATCH (u:User {id: $userID})-[:MEMBER_OF]->(g:Group)-[:CAN_ACCESS]->(f:File)
-WHERE f.owner_id <> $userID
-RETURN DISTINCT f.id AS id, f.name AS name, f.owner_id AS owner_id`
-
-const checkAccessQuery = `
-MATCH (u:User {id: $userID})-[:MEMBER_OF]->(g:Group)-[:CAN_ACCESS]->(f:File {id: $resourceID})
-RETURN COUNT(g) > 0 AS allowed`
-
 const listGroupMembersQuery = `
 MATCH (u:User)-[:MEMBER_OF]->(g:Group {id: $groupID})
 RETURN u.id AS user_id`
@@ -67,10 +51,50 @@ const listUserGroupsQuery = `
 MATCH (u:User {id: $userID})-[:MEMBER_OF]->(g:Group)
 RETURN g.id AS group_id`
 
+// Share with a group: (Group)-[:CAN_ACCESS]->(File)
+const shareResourceGroupQuery = `
+MATCH (g:Group {id: $targetID})
+MERGE (f:File {id: $resourceID})
+  ON CREATE SET f.name = $resourceName, f.owner_id = $ownerID, f.created_at = $now
+MERGE (g)-[r:CAN_ACCESS]->(f)
+  ON CREATE SET r.shared_at = $now, r.shared_by = $ownerID
+RETURN r.shared_at AS sharedAt`
+
+// Share with a single user: (User)-[:CAN_ACCESS]->(File)
+const shareResourceUserQuery = `
+MERGE (u:User {id: $targetID})
+MERGE (f:File {id: $resourceID})
+  ON CREATE SET f.name = $resourceName, f.owner_id = $ownerID, f.created_at = $now
+MERGE (u)-[r:CAN_ACCESS]->(f)
+  ON CREATE SET r.shared_at = $now, r.shared_by = $ownerID
+RETURN r.shared_at AS sharedAt`
+
+// UNION of direct user access + group-mediated access
+const listAccessibleResourcesQuery = `
+MATCH (u:User {id: $userID})-[:CAN_ACCESS]->(f:File)
+WHERE f.owner_id <> $userID
+RETURN DISTINCT f.id AS id, f.name AS name, f.owner_id AS owner_id
+UNION
+MATCH (u:User {id: $userID})-[:MEMBER_OF]->(g:Group)-[:CAN_ACCESS]->(f:File)
+WHERE f.owner_id <> $userID
+RETURN DISTINCT f.id AS id, f.name AS name, f.owner_id AS owner_id`
+
+// Access check must handle BOTH direct user edge and group-mediated edge
+const checkAccessQuery = `
+MATCH (f:File {id: $resourceID})
+MATCH (u:User {id: $userID})
+OPTIONAL MATCH (u)-[r1:CAN_ACCESS]->(f)
+OPTIONAL MATCH (u)-[:MEMBER_OF]->(g:Group)-[r2:CAN_ACCESS]->(f)
+RETURN (r1 IS NOT NULL OR r2 IS NOT NULL) AS allowed`
+
+// Return BOTH group accessors and direct user accessors
 const listResourceAccessorsQuery = `
 MATCH (f:File {id: $resourceID})
 OPTIONAL MATCH (f)<-[:CAN_ACCESS]-(g:Group)
-RETURN f.owner_id AS owner_id, collect(DISTINCT g.id) AS group_ids`
+OPTIONAL MATCH (f)<-[:CAN_ACCESS]-(u:User)
+RETURN f.owner_id AS owner_id,
+       collect(DISTINCT g.id) AS group_ids,
+       collect(DISTINCT u.id) AS user_ids`
 
 func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResourceRequest) (*pb.ShareResourceResponse, error) {
 	if req.GetOwnerId() == "" || req.GetResourceId() == "" || req.GetTargetId() == "" {
@@ -79,15 +103,23 @@ func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResource
 	if req.GetResourceKind() != "file" && req.GetResourceKind() != "folder" {
 		return nil, status.Error(codes.InvalidArgument, "resource_kind must be 'file' or 'folder'")
 	}
-	if req.GetTargetKind() != "group" {
-		return nil, status.Error(codes.Unimplemented, "only group sharing is supported")
+	if req.GetTargetKind() != "group" && req.GetTargetKind() != "user" {
+		return nil, status.Error(codes.InvalidArgument, "target_kind must be 'group' or 'user'")
+	}
+
+	// Pick the Cypher query based on target_kind
+	query := shareResourceGroupQuery
+	successMsg := "resource shared with group"
+	if req.GetTargetKind() == "user" {
+		query = shareResourceUserQuery
+		successMsg = "resource shared with user"
 	}
 
 	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
 	defer session.Close(ctx)
 
 	_, txErr := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
-		result, err := tx.Run(ctx, shareResourceQuery, map[string]any{
+		result, err := tx.Run(ctx, query, map[string]any{
 			"targetID":     req.GetTargetId(),
 			"resourceID":   req.GetResourceId(),
 			"resourceName": req.GetResourceName(),
@@ -102,7 +134,13 @@ func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResource
 			return nil, err
 		}
 		if len(recs) == 0 {
-			return nil, status.Error(codes.NotFound, "group not found")
+			// Group query starts with MATCH so empty result = group not found.
+			// User query starts with MERGE so always returns a row — no group-not-found
+			// case, but we still return a clear error if something odd happened.
+			if req.GetTargetKind() == "group" {
+				return nil, status.Error(codes.NotFound, "group not found")
+			}
+			return nil, status.Error(codes.NotFound, "user not found")
 		}
 		return nil, nil
 	})
@@ -114,7 +152,7 @@ func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResource
 		return nil, status.Error(codes.Internal, "failed to create share")
 	}
 
-	return &pb.ShareResourceResponse{Message: "resource shared with group"}, nil
+	return &pb.ShareResourceResponse{Message: successMsg}, nil
 }
 
 func (s *SharingServer) ListAccessibleResources(ctx context.Context, req *pb.ListAccessibleResourcesRequest) (*pb.ListAccessibleResourcesResponse, error) {
@@ -278,6 +316,7 @@ func (s *SharingServer) ListResourceAccessors(ctx context.Context, req *pb.ListR
 
 		ownerID, _ := rec.Get("owner_id")
 		groupIDsRaw, _ := rec.Get("group_ids")
+		userIDsRaw, _ := rec.Get("user_ids")
 
 		owner := ""
 		if ownerID != nil {
@@ -293,10 +332,29 @@ func (s *SharingServer) ListResourceAccessors(ctx context.Context, req *pb.ListR
 			}
 		}
 
+		var directUsers []string
+		if arr, ok := userIDsRaw.([]any); ok {
+			for _, item := range arr {
+				if item != nil {
+					directUsers = append(directUsers, fmt.Sprint(item))
+				}
+			}
+		}
+
+		// UserIDs = owner + direct user accessors (deduped)
+		seen := map[string]bool{}
 		var userIDs []string
 		if owner != "" {
-			userIDs = []string{owner}
+			seen[owner] = true
+			userIDs = append(userIDs, owner)
 		}
+		for _, uid := range directUsers {
+			if uid != "" && !seen[uid] {
+				seen[uid] = true
+				userIDs = append(userIDs, uid)
+			}
+		}
+
 		return &pb.ListResourceAccessorsResponse{
 			UserIds:  userIDs,
 			GroupIds: groupIDs,

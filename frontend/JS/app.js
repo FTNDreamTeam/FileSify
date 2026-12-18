@@ -3403,6 +3403,11 @@
 
         const fileNameEl = document.getElementById('shareFileName');
         const selectEl = document.getElementById('shareGroupSelect');
+        const userEmailInput = document.getElementById('shareUserEmail');
+        const groupSection = document.getElementById('shareGroupSection');
+        const userSection = document.getElementById('shareUserSection');
+        const radioGroup = document.getElementById('shareTargetGroup');
+        const radioUser = document.getElementById('shareTargetUser');
         const confirmBtn = document.getElementById('shareFileConfirm');
         const alertEl = document.getElementById('shareAlert');
 
@@ -3411,12 +3416,27 @@
         function showError(msg) { setAlert(alertEl, msg, 'danger'); }
         function hideAlert() { clearAlert(alertEl); }
 
+        // Toggle between group/user section based on radio selection
+        function updateTargetSection() {
+            const isUser = radioUser && radioUser.checked;
+            if (groupSection) groupSection.style.display = isUser ? 'none' : '';
+            if (userSection) userSection.style.display = isUser ? '' : 'none';
+        }
+        if (radioGroup) radioGroup.addEventListener('change', updateTargetSection);
+        if (radioUser) radioUser.addEventListener('change', updateTargetSection);
+
         wireDialogClose(dialog);
 
         window.openShareFileDialog = async function (file) {
             target = { id: file.id, name: file.name, isDirectory: !!file.isDirectory };
             fileNameEl.textContent = (file.isDirectory ? '📁 ' : '') + file.name;
+
+            // Reset form
             selectEl.innerHTML = '<option value="">Loading groups…</option>';
+            if (userEmailInput) userEmailInput.value = '';
+            if (radioGroup) radioGroup.checked = true;   // default to group
+            updateTargetSection();
+
             confirmBtn.disabled = true;
             hideAlert();
             dialog.showModal();
@@ -3433,33 +3453,47 @@
                 const groups = data.groups || [];
 
                 if (groups.length === 0) {
-                    selectEl.innerHTML = '<option value="">You have no groups yet — create one first</option>';
-                    confirmBtn.disabled = true;
-                    return;
+                    selectEl.innerHTML = '<option value="">No groups yet — use "Individual user" instead</option>';
+                } else {
+                    selectEl.innerHTML = '<option value="">— select a group —</option>';
+                    groups.forEach(g => {
+                        const opt = document.createElement('option');
+                        opt.value = g.id;
+                        opt.textContent = g.name;
+                        selectEl.appendChild(opt);
+                    });
                 }
-
-                selectEl.innerHTML = '<option value="">— select a group —</option>';
-                groups.forEach(g => {
-                    const opt = document.createElement('option');
-                    opt.value = g.id;
-                    opt.textContent = g.name;
-                    selectEl.appendChild(opt);
-                });
-                confirmBtn.disabled = false;
+                confirmBtn.disabled = false;   // allow confirm even if no groups (user mode still works)
             } catch (err) {
                 selectEl.innerHTML = '<option value="">Failed to load groups</option>';
                 showError('Could not load your groups: ' + err.message);
-                confirmBtn.disabled = true;
+                confirmBtn.disabled = false;   // still allow user mode
             }
         };
 
         confirmBtn.addEventListener('click', async () => {
             if (!target) return;
-            const groupId = selectEl.value;
-            if (!groupId) { showError('Please select a group.'); return; }
-
+            const isUser = radioUser && radioUser.checked;
             const token = localStorage.getItem('token');
             if (!token) { showError('Your session has expired. Please sign in again.'); return; }
+
+            let payload;
+            if (isUser) {
+                const email = (userEmailInput.value || '').trim().toLowerCase();
+                if (!email) { showError('Please enter a user email.'); return; }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+                    showError('Please enter a valid email address.'); return;
+                }
+                payload = target.isDirectory
+                    ? { folderId: target.id, userEmail: email, token: token }
+                    : { fileId:   target.id, userEmail: email, token: token };
+            } else {
+                const groupId = selectEl.value;
+                if (!groupId) { showError('Please select a group.'); return; }
+                payload = target.isDirectory
+                    ? { folderId: target.id, groupId: groupId, token: token }
+                    : { fileId:   target.id, groupId: groupId, token: token };
+            }
 
             const original = confirmBtn.innerHTML;
             confirmBtn.disabled = true;
@@ -3467,11 +3501,7 @@
             hideAlert();
 
             try {
-                const isFolder = target.isDirectory === true;
-                const endpoint = isFolder ? '/api/storage/share/folder' : '/api/storage/share';
-                const body = isFolder
-                    ? { folderId: target.id, groupId: groupId, token: token }
-                    : { fileId:   target.id, groupId: groupId, token: token };
+                const endpoint = target.isDirectory ? '/api/storage/share/folder' : '/api/storage/share';
                 const res = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
@@ -3479,12 +3509,24 @@
                         'Authorization': 'Bearer ' + token,
                         'x-idempotency-key': crypto.randomUUID()
                     },
-                    body: JSON.stringify(body)
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+                if (!res.ok) {
+                    const raw = (data.message || '').toLowerCase();
+                    if (raw.includes("couldn't find user") || raw.includes('user not found') || raw.includes('user with that email')) {
+                        throw new Error('User with that email was not found.');
+                    }
+                    if (raw.includes('group not found')) {
+                        throw new Error('Group not found, or you do not own it.');
+                    }
+                    if (raw.includes('cannot share') || raw.includes('yourself')) {
+                        throw new Error('You cannot share a file with yourself.');
+                    }
+                    throw new Error(data.message || `HTTP ${res.status}`);
+                }
 
-                console.log('File shared:', data);
+                console.log('Shared:', data);
                 dialog.close('success');
             } catch (err) {
                 showError(err.message || 'Share failed.');

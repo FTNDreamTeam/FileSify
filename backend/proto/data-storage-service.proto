@@ -158,6 +158,7 @@ message ShareFileRequest {
   string file_id = 1;
   string group_id = 2;
   optional string token = 3;
+  string user_email = 4;   // if set, share with this user (group_id ignored)
 }
 
 message ShareFileResponse {
@@ -168,6 +169,7 @@ message ShareFolderRequest {
   string folder_id = 1;
   string group_id = 2;
   optional string token = 3;
+  string user_email = 4;   // if set, share with this user (group_id ignored)
 }
 
 message ShareFolderResponse {

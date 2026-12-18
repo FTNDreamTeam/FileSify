@@ -129,6 +129,10 @@ func (s *server) ShareFile(ctx context.Context, req *storagepb.ShareFileRequest)
 	return s.storageClient.ShareFile(ctx, req)
 }
 
+func (s *server) ShareFolder(ctx context.Context, req *storagepb.ShareFolderRequest) (*storagepb.ShareFolderResponse, error) {
+	return s.storageClient.ShareFolder(ctx, req)
+}
+
 func (s *server) CreateGroup(ctx context.Context, req *sharingpb.CreateGroupRequest) (*sharingpb.CreateGroupResponse, error) {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {

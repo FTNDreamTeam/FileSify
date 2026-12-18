@@ -1531,6 +1531,110 @@ func (x *ShareFileResponse) GetMessage() string {
 	return ""
 }
 
+type ShareFolderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
+	Token         *string                `protobuf:"bytes,3,opt,name=token,proto3,oneof" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareFolderRequest) Reset() {
+	*x = ShareFolderRequest{}
+	mi := &file_data_storage_service_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareFolderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareFolderRequest) ProtoMessage() {}
+
+func (x *ShareFolderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_data_storage_service_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareFolderRequest.ProtoReflect.Descriptor instead.
+func (*ShareFolderRequest) Descriptor() ([]byte, []int) {
+	return file_data_storage_service_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ShareFolderRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *ShareFolderRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+func (x *ShareFolderRequest) GetToken() string {
+	if x != nil && x.Token != nil {
+		return *x.Token
+	}
+	return ""
+}
+
+type ShareFolderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareFolderResponse) Reset() {
+	*x = ShareFolderResponse{}
+	mi := &file_data_storage_service_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareFolderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareFolderResponse) ProtoMessage() {}
+
+func (x *ShareFolderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_data_storage_service_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareFolderResponse.ProtoReflect.Descriptor instead.
+func (*ShareFolderResponse) Descriptor() ([]byte, []int) {
+	return file_data_storage_service_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ShareFolderResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 var File_data_storage_service_proto protoreflect.FileDescriptor
 
 const file_data_storage_service_proto_rawDesc = "" +
@@ -1641,7 +1745,14 @@ const file_data_storage_service_proto_rawDesc = "" +
 	"\x05token\x18\x03 \x01(\tH\x00R\x05token\x88\x01\x01B\b\n" +
 	"\x06_token\"-\n" +
 	"\x11ShareFileResponse\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage2\xac\x06\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"q\n" +
+	"\x12ShareFolderRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12\x19\n" +
+	"\x05token\x18\x03 \x01(\tH\x00R\x05token\x88\x01\x01B\b\n" +
+	"\x06_token\"/\n" +
+	"\x13ShareFolderResponse\x12\x18\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage2\xfc\x06\n" +
 	"\x0eStorageService\x12Q\n" +
 	"\fCreateFolder\x12\x1f.storage.v1.CreateFolderRequest\x1a .storage.v1.CreateFolderResponse\x12M\n" +
 	"\n" +
@@ -1654,7 +1765,8 @@ const file_data_storage_service_proto_rawDesc = "" +
 	"\x0fGetFileMetadata\x12\".storage.v1.GetFileMetadataRequest\x1a\x18.storage.v1.FileMetaData\x12?\n" +
 	"\x06Search\x12\x19.storage.v1.SearchRequest\x1a\x1a.storage.v1.SearchResponse\x12]\n" +
 	"\x10ListSharedWithMe\x12#.storage.v1.ListSharedWithMeRequest\x1a$.storage.v1.ListSharedWithMeResponse\x12H\n" +
-	"\tShareFile\x12\x1c.storage.v1.ShareFileRequest\x1a\x1d.storage.v1.ShareFileResponseB\x1eZ\x1cgen/data-storage-service-genb\x06proto3"
+	"\tShareFile\x12\x1c.storage.v1.ShareFileRequest\x1a\x1d.storage.v1.ShareFileResponse\x12N\n" +
+	"\vShareFolder\x12\x1e.storage.v1.ShareFolderRequest\x1a\x1f.storage.v1.ShareFolderResponseB\x1eZ\x1cgen/data-storage-service-genb\x06proto3"
 
 var (
 	file_data_storage_service_proto_rawDescOnce sync.Once
@@ -1668,7 +1780,7 @@ func file_data_storage_service_proto_rawDescGZIP() []byte {
 	return file_data_storage_service_proto_rawDescData
 }
 
-var file_data_storage_service_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_data_storage_service_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_data_storage_service_proto_goTypes = []any{
 	(*CreateFolderRequest)(nil),       // 0: storage.v1.CreateFolderRequest
 	(*CreateFolderResponse)(nil),      // 1: storage.v1.CreateFolderResponse
@@ -1696,18 +1808,20 @@ var file_data_storage_service_proto_goTypes = []any{
 	(*ListSharedWithMeResponse)(nil),  // 23: storage.v1.ListSharedWithMeResponse
 	(*ShareFileRequest)(nil),          // 24: storage.v1.ShareFileRequest
 	(*ShareFileResponse)(nil),         // 25: storage.v1.ShareFileResponse
-	(*date.Date)(nil),                 // 26: google.type.Date
-	(*timestamppb.Timestamp)(nil),     // 27: google.protobuf.Timestamp
+	(*ShareFolderRequest)(nil),        // 26: storage.v1.ShareFolderRequest
+	(*ShareFolderResponse)(nil),       // 27: storage.v1.ShareFolderResponse
+	(*date.Date)(nil),                 // 28: google.type.Date
+	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
 }
 var file_data_storage_service_proto_depIdxs = []int32{
-	26, // 0: storage.v1.FileMetaData.date_created_at:type_name -> google.type.Date
-	27, // 1: storage.v1.FileMetaData.time_created_at:type_name -> google.protobuf.Timestamp
+	28, // 0: storage.v1.FileMetaData.date_created_at:type_name -> google.type.Date
+	29, // 1: storage.v1.FileMetaData.time_created_at:type_name -> google.protobuf.Timestamp
 	2,  // 2: storage.v1.UploadFileRequest.metadata:type_name -> storage.v1.FileMetaData
 	9,  // 3: storage.v1.ListFilesResponse.files:type_name -> storage.v1.FileInfo
 	2,  // 4: storage.v1.DownloadFileResponse.metadata:type_name -> storage.v1.FileMetaData
-	27, // 5: storage.v1.SearchResult.created_at:type_name -> google.protobuf.Timestamp
+	29, // 5: storage.v1.SearchResult.created_at:type_name -> google.protobuf.Timestamp
 	19, // 6: storage.v1.SearchResponse.results:type_name -> storage.v1.SearchResult
-	27, // 7: storage.v1.SharedFileInfo.created_at:type_name -> google.protobuf.Timestamp
+	29, // 7: storage.v1.SharedFileInfo.created_at:type_name -> google.protobuf.Timestamp
 	22, // 8: storage.v1.ListSharedWithMeResponse.files:type_name -> storage.v1.SharedFileInfo
 	0,  // 9: storage.v1.StorageService.CreateFolder:input_type -> storage.v1.CreateFolderRequest
 	3,  // 10: storage.v1.StorageService.UploadFile:input_type -> storage.v1.UploadFileRequest
@@ -1719,18 +1833,20 @@ var file_data_storage_service_proto_depIdxs = []int32{
 	18, // 16: storage.v1.StorageService.Search:input_type -> storage.v1.SearchRequest
 	21, // 17: storage.v1.StorageService.ListSharedWithMe:input_type -> storage.v1.ListSharedWithMeRequest
 	24, // 18: storage.v1.StorageService.ShareFile:input_type -> storage.v1.ShareFileRequest
-	1,  // 19: storage.v1.StorageService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
-	4,  // 20: storage.v1.StorageService.UploadFile:output_type -> storage.v1.UploadFileResponse
-	10, // 21: storage.v1.StorageService.ListFiles:output_type -> storage.v1.ListFilesResponse
-	12, // 22: storage.v1.StorageService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
-	14, // 23: storage.v1.StorageService.RenameFile:output_type -> storage.v1.RenameFileResponse
-	16, // 24: storage.v1.StorageService.DownloadFile:output_type -> storage.v1.DownloadFileResponse
-	2,  // 25: storage.v1.StorageService.GetFileMetadata:output_type -> storage.v1.FileMetaData
-	20, // 26: storage.v1.StorageService.Search:output_type -> storage.v1.SearchResponse
-	23, // 27: storage.v1.StorageService.ListSharedWithMe:output_type -> storage.v1.ListSharedWithMeResponse
-	25, // 28: storage.v1.StorageService.ShareFile:output_type -> storage.v1.ShareFileResponse
-	19, // [19:29] is the sub-list for method output_type
-	9,  // [9:19] is the sub-list for method input_type
+	26, // 19: storage.v1.StorageService.ShareFolder:input_type -> storage.v1.ShareFolderRequest
+	1,  // 20: storage.v1.StorageService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
+	4,  // 21: storage.v1.StorageService.UploadFile:output_type -> storage.v1.UploadFileResponse
+	10, // 22: storage.v1.StorageService.ListFiles:output_type -> storage.v1.ListFilesResponse
+	12, // 23: storage.v1.StorageService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
+	14, // 24: storage.v1.StorageService.RenameFile:output_type -> storage.v1.RenameFileResponse
+	16, // 25: storage.v1.StorageService.DownloadFile:output_type -> storage.v1.DownloadFileResponse
+	2,  // 26: storage.v1.StorageService.GetFileMetadata:output_type -> storage.v1.FileMetaData
+	20, // 27: storage.v1.StorageService.Search:output_type -> storage.v1.SearchResponse
+	23, // 28: storage.v1.StorageService.ListSharedWithMe:output_type -> storage.v1.ListSharedWithMeResponse
+	25, // 29: storage.v1.StorageService.ShareFile:output_type -> storage.v1.ShareFileResponse
+	27, // 30: storage.v1.StorageService.ShareFolder:output_type -> storage.v1.ShareFolderResponse
+	20, // [20:31] is the sub-list for method output_type
+	9,  // [9:20] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name
@@ -1757,13 +1873,14 @@ func file_data_storage_service_proto_init() {
 	file_data_storage_service_proto_msgTypes[18].OneofWrappers = []any{}
 	file_data_storage_service_proto_msgTypes[21].OneofWrappers = []any{}
 	file_data_storage_service_proto_msgTypes[24].OneofWrappers = []any{}
+	file_data_storage_service_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_data_storage_service_proto_rawDesc), len(file_data_storage_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

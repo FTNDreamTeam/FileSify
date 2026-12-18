@@ -165,4 +165,11 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc ShareFolder(storage.v1.ShareFolderRequest) returns (storage.v1.ShareFolderResponse) {
+    option (google.api.http) = {
+      post: "/api/storage/share/folder"
+      body: "*"
+    };
+  }
 }

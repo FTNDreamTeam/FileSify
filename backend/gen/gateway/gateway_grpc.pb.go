@@ -49,6 +49,7 @@ const (
 	GatewayService_RemoveMember_FullMethodName         = "/gateway.v1.GatewayService/RemoveMember"
 	GatewayService_ListSharedWithMe_FullMethodName     = "/gateway.v1.GatewayService/ListSharedWithMe"
 	GatewayService_ShareFile_FullMethodName            = "/gateway.v1.GatewayService/ShareFile"
+	GatewayService_ShareFolder_FullMethodName          = "/gateway.v1.GatewayService/ShareFolder"
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -81,6 +82,7 @@ type GatewayServiceClient interface {
 	RemoveMember(ctx context.Context, in *sharing_service_gen.RemoveMemberRequest, opts ...grpc.CallOption) (*sharing_service_gen.RemoveMemberResponse, error)
 	ListSharedWithMe(ctx context.Context, in *data_storage_service_gen.ListSharedWithMeRequest, opts ...grpc.CallOption) (*data_storage_service_gen.ListSharedWithMeResponse, error)
 	ShareFile(ctx context.Context, in *data_storage_service_gen.ShareFileRequest, opts ...grpc.CallOption) (*data_storage_service_gen.ShareFileResponse, error)
+	ShareFolder(ctx context.Context, in *data_storage_service_gen.ShareFolderRequest, opts ...grpc.CallOption) (*data_storage_service_gen.ShareFolderResponse, error)
 }
 
 type gatewayServiceClient struct {
@@ -351,6 +353,16 @@ func (c *gatewayServiceClient) ShareFile(ctx context.Context, in *data_storage_s
 	return out, nil
 }
 
+func (c *gatewayServiceClient) ShareFolder(ctx context.Context, in *data_storage_service_gen.ShareFolderRequest, opts ...grpc.CallOption) (*data_storage_service_gen.ShareFolderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(data_storage_service_gen.ShareFolderResponse)
+	err := c.cc.Invoke(ctx, GatewayService_ShareFolder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GatewayServiceServer is the server API for GatewayService service.
 // All implementations must embed UnimplementedGatewayServiceServer
 // for forward compatibility.
@@ -381,6 +393,7 @@ type GatewayServiceServer interface {
 	RemoveMember(context.Context, *sharing_service_gen.RemoveMemberRequest) (*sharing_service_gen.RemoveMemberResponse, error)
 	ListSharedWithMe(context.Context, *data_storage_service_gen.ListSharedWithMeRequest) (*data_storage_service_gen.ListSharedWithMeResponse, error)
 	ShareFile(context.Context, *data_storage_service_gen.ShareFileRequest) (*data_storage_service_gen.ShareFileResponse, error)
+	ShareFolder(context.Context, *data_storage_service_gen.ShareFolderRequest) (*data_storage_service_gen.ShareFolderResponse, error)
 	mustEmbedUnimplementedGatewayServiceServer()
 }
 
@@ -468,6 +481,9 @@ func (UnimplementedGatewayServiceServer) ListSharedWithMe(context.Context, *data
 }
 func (UnimplementedGatewayServiceServer) ShareFile(context.Context, *data_storage_service_gen.ShareFileRequest) (*data_storage_service_gen.ShareFileResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ShareFile not implemented")
+}
+func (UnimplementedGatewayServiceServer) ShareFolder(context.Context, *data_storage_service_gen.ShareFolderRequest) (*data_storage_service_gen.ShareFolderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ShareFolder not implemented")
 }
 func (UnimplementedGatewayServiceServer) mustEmbedUnimplementedGatewayServiceServer() {}
 func (UnimplementedGatewayServiceServer) testEmbeddedByValue()                        {}
@@ -958,6 +974,24 @@ func _GatewayService_ShareFile_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_ShareFolder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(data_storage_service_gen.ShareFolderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).ShareFolder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_ShareFolder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).ShareFolder(ctx, req.(*data_storage_service_gen.ShareFolderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GatewayService_ServiceDesc is the grpc.ServiceDesc for GatewayService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1068,6 +1102,10 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ShareFile",
 			Handler:    _GatewayService_ShareFile_Handler,
+		},
+		{
+			MethodName: "ShareFolder",
+			Handler:    _GatewayService_ShareFolder_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

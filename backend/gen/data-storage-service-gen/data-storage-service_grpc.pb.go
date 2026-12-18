@@ -29,6 +29,7 @@ const (
 	StorageService_Search_FullMethodName           = "/storage.v1.StorageService/Search"
 	StorageService_ListSharedWithMe_FullMethodName = "/storage.v1.StorageService/ListSharedWithMe"
 	StorageService_ShareFile_FullMethodName        = "/storage.v1.StorageService/ShareFile"
+	StorageService_ShareFolder_FullMethodName      = "/storage.v1.StorageService/ShareFolder"
 )
 
 // StorageServiceClient is the client API for StorageService service.
@@ -45,6 +46,7 @@ type StorageServiceClient interface {
 	Search(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*SearchResponse, error)
 	ListSharedWithMe(ctx context.Context, in *ListSharedWithMeRequest, opts ...grpc.CallOption) (*ListSharedWithMeResponse, error)
 	ShareFile(ctx context.Context, in *ShareFileRequest, opts ...grpc.CallOption) (*ShareFileResponse, error)
+	ShareFolder(ctx context.Context, in *ShareFolderRequest, opts ...grpc.CallOption) (*ShareFolderResponse, error)
 }
 
 type storageServiceClient struct {
@@ -167,6 +169,16 @@ func (c *storageServiceClient) ShareFile(ctx context.Context, in *ShareFileReque
 	return out, nil
 }
 
+func (c *storageServiceClient) ShareFolder(ctx context.Context, in *ShareFolderRequest, opts ...grpc.CallOption) (*ShareFolderResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ShareFolderResponse)
+	err := c.cc.Invoke(ctx, StorageService_ShareFolder_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // StorageServiceServer is the server API for StorageService service.
 // All implementations must embed UnimplementedStorageServiceServer
 // for forward compatibility.
@@ -181,6 +193,7 @@ type StorageServiceServer interface {
 	Search(context.Context, *SearchRequest) (*SearchResponse, error)
 	ListSharedWithMe(context.Context, *ListSharedWithMeRequest) (*ListSharedWithMeResponse, error)
 	ShareFile(context.Context, *ShareFileRequest) (*ShareFileResponse, error)
+	ShareFolder(context.Context, *ShareFolderRequest) (*ShareFolderResponse, error)
 	mustEmbedUnimplementedStorageServiceServer()
 }
 
@@ -220,6 +233,9 @@ func (UnimplementedStorageServiceServer) ListSharedWithMe(context.Context, *List
 }
 func (UnimplementedStorageServiceServer) ShareFile(context.Context, *ShareFileRequest) (*ShareFileResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ShareFile not implemented")
+}
+func (UnimplementedStorageServiceServer) ShareFolder(context.Context, *ShareFolderRequest) (*ShareFolderResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ShareFolder not implemented")
 }
 func (UnimplementedStorageServiceServer) mustEmbedUnimplementedStorageServiceServer() {}
 func (UnimplementedStorageServiceServer) testEmbeddedByValue()                        {}
@@ -404,6 +420,24 @@ func _StorageService_ShareFile_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _StorageService_ShareFolder_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ShareFolderRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StorageServiceServer).ShareFolder(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StorageService_ShareFolder_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StorageServiceServer).ShareFolder(ctx, req.(*ShareFolderRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // StorageService_ServiceDesc is the grpc.ServiceDesc for StorageService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -442,6 +476,10 @@ var StorageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ShareFile",
 			Handler:    _StorageService_ShareFile_Handler,
+		},
+		{
+			MethodName: "ShareFolder",
+			Handler:    _StorageService_ShareFolder_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

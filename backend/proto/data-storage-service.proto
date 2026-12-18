@@ -18,6 +18,8 @@ service StorageService {
   rpc Search(SearchRequest) returns (SearchResponse);
   rpc ListSharedWithMe(ListSharedWithMeRequest) returns (ListSharedWithMeResponse);
   rpc ShareFile(ShareFileRequest) returns (ShareFileResponse);
+  rpc ShareFolder(ShareFolderRequest) returns (ShareFolderResponse);
+
 }
 
 message CreateFolderRequest {
@@ -159,5 +161,15 @@ message ShareFileRequest {
 }
 
 message ShareFileResponse {
+  string message = 1;
+}
+
+message ShareFolderRequest {
+  string folder_id = 1;
+  string group_id = 2;
+  optional string token = 3;
+}
+
+message ShareFolderResponse {
   string message = 1;
 }

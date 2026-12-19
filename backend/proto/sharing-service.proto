@@ -8,6 +8,7 @@ service SharingService {
   rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
   rpc AddUser(AddUserRequest) returns (AddUserResponse);
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
 }
 
 message GroupMember {
@@ -54,4 +55,13 @@ message ListGroupsRequest {}
 
 message ListGroupsResponse {
   repeated Group groups = 1;
+}
+
+message RemoveMemberRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message RemoveMemberResponse {
+  string message = 1;
 }

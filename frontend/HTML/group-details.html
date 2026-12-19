@@ -93,10 +93,11 @@
                     <th>Email</th>
                     <th class="d-none d-md-table-cell">Added By</th>
                     <th class="d-none d-md-table-cell">Added At</th>
+                    <th class="text-end">Actions</th>
                 </tr>
                 </thead>
                 <tbody id="membersTableBody">
-                    <tr><td colspan="3" class="text-soft p-3">Loading members…</td></tr>
+                    <tr><td colspan="4" class="text-soft p-3">Loading members…</td></tr>
                 </tbody>
             </table>
         </div>
@@ -120,6 +121,26 @@
         <button type="button" class="btn btn-outline-brand rounded-pill px-3" data-dialog-close>Cancel</button>
         <button type="button" class="btn btn-brand rounded-pill px-3" id="addMemberConfirm">
             <i class="bi bi-person-plus me-1"></i> Add Member
+        </button>
+    </div>
+</dialog>
+
+<dialog class="dialog" id="removeMemberDialog" aria-labelledby="removeMemberTitle">
+    <div class="dialog-header">
+        <h2 class="dialog-title" id="removeMemberTitle">Remove Member</h2>
+        <button type="button" class="dialog-close" data-dialog-close aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+    <div class="dialog-body" style="text-align: left;">
+        <div id="removeMemberAlert" class="alert d-none mb-3" role="alert"></div>
+        <p class="mb-1">Remove <strong id="removeMemberEmail">—</strong> from this group?</p>
+        <div class="field-hint">They will immediately lose access to anything shared with this group.</div>
+    </div>
+    <div class="dialog-footer">
+        <button type="button" class="btn btn-outline-brand rounded-pill px-3" data-dialog-close>Cancel</button>
+        <button type="button" class="btn btn-danger rounded-pill px-3" id="removeMemberConfirm">
+            <i class="bi bi-person-dash me-1"></i> Remove
         </button>
     </div>
 </dialog>

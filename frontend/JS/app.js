@@ -292,7 +292,7 @@
                 try {
                     const res = await fetch(endpoint, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
+                        headers: { 'Content-Type': 'application/json', ...idemHeaders() },
                         body: JSON.stringify({ email: dialogEmail.value.trim() })
                     });
                     const data = await res.json().catch(() => ({}));
@@ -579,7 +579,7 @@
 
                 const res = await fetch('/api/register', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
+                    headers: { 'Content-Type': 'application/json', ...idemHeaders() },
                     body: JSON.stringify(payload)
                 });
 
@@ -957,7 +957,7 @@
             try {
                 const res = await fetch('/api/twofactor/verify', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
+                    headers: { 'Content-Type': 'application/json', ...idemHeaders() },
                     body: JSON.stringify({
                         pendingToken: pendingToken,
                         code: codeInput.value.trim()
@@ -1217,9 +1217,9 @@
                 'mp3', 'wav', 'ogg', 'flac', 'm4a',
                 'mp4', 'mkv', 'webm', 'avi', 'mov'
             ];
-            
+
             const extension = file.name.split('.').pop().toLowerCase();
-            
+
             if (!allowedExtensions.includes(extension)) {
                 fileInput.classList.add('is-invalid');
                 fileInput.classList.remove('is-valid');
@@ -1277,7 +1277,7 @@
             try {
                 const res = await fetch('/api/storage/file', {
                     method: 'POST',
-                    headers: token ? { 'Authorization': `Bearer ${token}` , ...idemHeaders()} : {},
+                    headers: token ? { 'Authorization': `Bearer ${token}`, ...idemHeaders() } : {},
                     body: formData
                 });
 
@@ -1428,11 +1428,11 @@
         let previewRequestId = 0;
 
         function previewFile(file) {
-            const dialog    = document.getElementById('filePreviewDialog');
+            const dialog = document.getElementById('filePreviewDialog');
             if (!dialog) return;
 
-            const titleEl   = document.getElementById('filePreviewTitle');
-            const alertEl   = document.getElementById('filePreviewAlert');
+            const titleEl = document.getElementById('filePreviewTitle');
+            const alertEl = document.getElementById('filePreviewAlert');
             const loadingEl = document.getElementById('filePreviewLoading');
             const contentEl = document.getElementById('filePreviewContent');
 
@@ -1461,7 +1461,7 @@
             // Determine extension → image vs text
             const ext = (file.name.split('.').pop() || '').toLowerCase();
             const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tiff', 'ico'];
-            const textExts  = ['txt', 'csv', 'md', 'json', 'xml', 'rtf', 'log', 'yaml', 'yml', 'html', 'css', 'js', 'ts'];
+            const textExts = ['txt', 'csv', 'md', 'json', 'xml', 'rtf', 'log', 'yaml', 'yml', 'html', 'css', 'js', 'ts'];
 
             const qs = new URLSearchParams();
             qs.set('path', file.path);
@@ -1481,10 +1481,10 @@
                 // Images: <img src> streams directly via the browser — no JS blob
                 const img = document.createElement('img');
                 img.alt = file.name;
-                img.style.maxWidth  = '100%';
-                img.style.height    = 'auto';
-                img.style.display   = 'block';
-                img.style.margin    = '0 auto';
+                img.style.maxWidth = '100%';
+                img.style.height = 'auto';
+                img.style.display = 'block';
+                img.style.margin = '0 auto';
                 img.onload = () => {
                     if (myRequestId !== previewRequestId) return;
                     loadingEl.classList.add('d-none');
@@ -1515,13 +1515,13 @@
                         if (myRequestId !== previewRequestId) return;
                         const pre = document.createElement('pre');
                         pre.textContent = text;      // textContent — safe from XSS
-                        pre.style.background   = '#f8fafc';
-                        pre.style.padding      = '1rem';
+                        pre.style.background = '#f8fafc';
+                        pre.style.padding = '1rem';
                         pre.style.borderRadius = '8px';
-                        pre.style.fontSize     = '.85rem';
-                        pre.style.whiteSpace   = 'pre-wrap';
-                        pre.style.wordBreak    = 'break-word';
-                        pre.style.margin       = '0';
+                        pre.style.fontSize = '.85rem';
+                        pre.style.whiteSpace = 'pre-wrap';
+                        pre.style.wordBreak = 'break-word';
+                        pre.style.margin = '0';
                         contentEl.appendChild(pre);
                         loadingEl.classList.add('d-none');
                         contentEl.classList.remove('d-none');
@@ -1538,12 +1538,12 @@
 
         // Info dialog: fetch metadata and populate
         function showFileInfo(file) {
-            const dialog    = document.getElementById('fileInfoDialog');
+            const dialog = document.getElementById('fileInfoDialog');
             if (!dialog) return;
 
             const loadingEl = document.getElementById('fileInfoLoading');
             const contentEl = document.getElementById('fileInfoContent');
-            const alertEl   = document.getElementById('fileInfoAlert');
+            const alertEl = document.getElementById('fileInfoAlert');
 
             // Reset state
             alertEl.classList.add('d-none');
@@ -1563,14 +1563,14 @@
                     if (!res.ok) {
                         throw new Error(data.message || `HTTP ${res.status}`);
                     }
-                    document.getElementById('fiName').textContent     = data.name || '—';
+                    document.getElementById('fiName').textContent = data.name || '—';
                     // protojson serializes int64 as string — parseInt handles both
-                    document.getElementById('fiSize').textContent     = formatSize(parseInt(data.size, 10) || 0);
-                    document.getElementById('fiType').textContent     = data.mimeType || '—';
+                    document.getElementById('fiSize').textContent = formatSize(parseInt(data.size, 10) || 0);
+                    document.getElementById('fiType').textContent = data.mimeType || '—';
                     document.getElementById('fiUploaded').textContent = formatDateTime(data);
-                    document.getElementById('fiOwner').textContent    = data.userId || '—';
-                    document.getElementById('fiId').textContent       = data.id || '—';
-                    document.getElementById('fiPath').textContent     = data.path || '—';
+                    document.getElementById('fiOwner').textContent = data.userId || '—';
+                    document.getElementById('fiId').textContent = data.id || '—';
+                    document.getElementById('fiPath').textContent = data.path || '—';
 
                     loadingEl.classList.add('d-none');
                     contentEl.classList.remove('d-none');
@@ -1866,7 +1866,7 @@
             if (!newName) { showError('Please enter a name.'); return; }
             if (newName === target.leafName) { dialog.close('cancel'); return; }
             if (newName.includes('/') || newName.includes('\\')) { showError('Name cannot contain slashes.'); return; }
-            
+
             const allowedExtensions = [
                 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'tiff', 'ico',
                 'pdf', 'txt', 'csv', 'md', 'json', 'xml', 'rtf',
@@ -2572,7 +2572,7 @@
             try {
                 const res = await fetch('/api/auth/forgotten-password/verify', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' , ...idemHeaders()},
+                    headers: { 'Content-Type': 'application/json', ...idemHeaders() },
                     body: JSON.stringify({ reset_token: token, newPassword: password.value })
                 });
 
@@ -2607,7 +2607,7 @@
         });
     })();
 
-        // ---------- Create Group Dialog ----------
+    // ---------- Create Group Dialog ----------
     (function initCreateGroupDialog() {
         // Element definition
         const trigger = document.getElementById('newGroupButton');
@@ -2718,7 +2718,7 @@
             }
         });
     })();
-        // ---------- Groups list ----------
+    // ---------- Groups list ----------
     (function initGroupsList() {
         'use strict';
 
@@ -2811,7 +2811,7 @@
         loadGroups();
     })();
 
-        // ---------- Group details page ----------
+    // ---------- Group details page ----------
     (function initGroupDetailsPage() {
         'use strict';
 
@@ -2835,6 +2835,11 @@
         const confirmBtn = document.getElementById('addMemberConfirm');
         const alertEl = document.getElementById('addMemberAlert');
 
+        const removeDialog = document.getElementById('removeMemberDialog');
+        const removeEmailEl = document.getElementById('removeMemberEmail');
+        const removeConfirmBtn = document.getElementById('removeMemberConfirm');
+        const removeAlertEl = document.getElementById('removeMemberAlert');
+
         function escapeHtml(s) {
             return String(s || '').replace(/[&<>"']/g, c => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -2851,11 +2856,21 @@
             setAlert(alertEl, msg, 'danger');
         }
 
+        function currentUserId() {
+            try {
+                return JSON.parse(localStorage.getItem('user') || '{}').email || '';
+            } catch {
+                return '';
+            }
+        }
+
+        let groupOwnerId = '';
+
         async function loadGroup() {
             const token = localStorage.getItem('token');
             if (!token) { window.location.replace('login.html'); return; }
 
-            membersTbody.innerHTML = `<tr><td colspan="3" class="text-soft p-3">Loading members…</td></tr>`;
+            membersTbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">Loading members…</td></tr>`;
 
             try {
                 const res = await fetch('/api/sharing/groups/list', {
@@ -2870,34 +2885,44 @@
 
                 if (!group) {
                     groupTitle.textContent = 'Group not found';
-                    membersTbody.innerHTML = `<tr><td colspan="3" class="text-danger p-3">Group not found or you don't have access.</td></tr>`;
+                    membersTbody.innerHTML = `<tr><td colspan="4" class="text-danger p-3">Group not found or you don't have access.</td></tr>`;
                     return;
                 }
 
                 groupTitle.textContent = group.name;
                 groupCrumb.textContent = group.name;
                 document.title = group.name + ' — FileSify';
+                groupOwnerId = group.ownerId || '';
 
                 const members = group.members || [];
                 memberCountEl.textContent = members.length + (members.length === 1 ? ' member' : ' members');
 
                 membersTbody.innerHTML = '';
                 if (members.length === 0) {
-                    membersTbody.innerHTML = `<tr><td colspan="3" class="text-soft p-3">No members in this group yet.</td></tr>`;
+                    membersTbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">No members in this group yet.</td></tr>`;
                     return;
                 }
 
+                const viewerId = currentUserId();
                 members.forEach(m => {
                     const tr = document.createElement('tr');
+                    const canRemove = groupOwnerId && viewerId &&
+                        groupOwnerId === viewerId && m.userId !== groupOwnerId;
                     tr.innerHTML = `
                         <td><span style="font-size:.9rem;">${escapeHtml(m.userId)}</span></td>
                         <td class="d-none d-md-table-cell text-soft"><span style="font-size:.9rem;">${escapeHtml(m.addedBy || '—')}</span></td>
                         <td class="d-none d-md-table-cell text-soft">${formatDate(m.addedAt)}</td>
+                        <td class="text-end">
+                            ${canRemove ? `<button class="btn btn-sm btn-outline-danger rounded-pill px-2 remove-member-btn"
+                                            data-member-email="${escapeHtml(m.userId)}" title="Remove member">
+                                            <i class="bi bi-person-dash"></i>
+                                        </button>` : ''}
+                        </td>
                     `;
                     membersTbody.appendChild(tr);
                 });
             } catch (err) {
-                membersTbody.innerHTML = `<tr><td colspan="3" class="text-danger p-3">Failed to load group: ${escapeHtml(err.message)}</td></tr>`;
+                membersTbody.innerHTML = `<tr><td colspan="4" class="text-danger p-3">Failed to load group: ${escapeHtml(err.message)}</td></tr>`;
             }
         }
 
@@ -2969,6 +2994,65 @@
             });
         }
 
+        if (removeDialog) {
+            wireDialogClose(removeDialog);
+            let pendingUserId = '';
+
+            membersTbody.addEventListener('click', (e) => {
+                const btn = e.target.closest('.remove-member-btn');
+                if (!btn) return;
+                pendingUserId = btn.dataset.memberEmail;
+                removeEmailEl.textContent = pendingUserId;
+                clearAlert(removeAlertEl);
+                removeDialog.showModal();
+            });
+
+            removeConfirmBtn.addEventListener('click', async () => {
+                const token = localStorage.getItem('token');
+                if (!token) { window.location.replace('login.html'); return; }
+
+                const original = removeConfirmBtn.innerHTML;
+                removeConfirmBtn.disabled = true;
+                removeConfirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Removing…';
+                clearAlert(removeAlertEl);
+
+                try {
+                    const res = await fetch(
+                        `/api/sharing/group/${encodeURIComponent(groupId)}/users/${encodeURIComponent(pendingUserId)}`,
+                        {
+                            method: 'DELETE',
+                            headers: {
+                                'Authorization': 'Bearer ' + token,
+                                ...idemHeaders()
+                            }
+                        }
+                    );
+
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        if (res.status === 404 || data.code === 5) {
+                            throw new Error('Group or member was not found.');
+                        }
+                        if (res.status === 400 || data.code === 3) {
+                            throw new Error(data.message || 'Invalid request.');
+                        }
+                        throw new Error(data.message || `HTTP ${res.status}`);
+                    }
+
+                    removeDialog.close('success');
+                    await loadGroup();
+                    setAlert(alertEl, 'Member removed.', 'success');
+                } catch (err) {
+                    setAlert(removeAlertEl, err.message || 'Failed to remove member.', 'danger');
+                } finally {
+                    removeConfirmBtn.disabled = false;
+                    removeConfirmBtn.innerHTML = original;
+                }
+            });
+        }
+
         loadGroup();
     })();
+
+
 })();

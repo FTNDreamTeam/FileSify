@@ -257,6 +257,7 @@ services:
     networks:
       - sharing-network
       - user-network
+      - storage-network
 
 networks:
   user-network: #isolated user network

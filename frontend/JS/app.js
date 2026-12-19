@@ -1,7 +1,10 @@
 (function () {
     'use strict';
-    // Current folder path
+    // Current folder path (My Drive)
     let currentFolderPath = '';
+    // Shared-browse state (empty = root "Shared with me")
+    let sharedFolderPath = '';
+    const sharedOwnerInfo = {};  // ownerId → ownerName (cached from ListSharedWithMe)
 
     // ---------- Shared helpers ----------
     function mark(input, ok) {
@@ -1354,6 +1357,9 @@
             if (!bc) return;
             bc.innerHTML = '';
 
+            const parts = dirPath.split('/').filter(Boolean);
+            const shared = parts.length > 0 && isObjectIDString(parts[0]);
+
             const root = document.createElement('li');
             root.className = 'breadcrumb-item' + (dirPath ? '' : ' active');
             if (dirPath) {
@@ -1370,9 +1376,11 @@
             }
             bc.appendChild(root);
 
-            // Path segments - intermediate ones clickable, last one is current
-            const parts = dirPath.split('/').filter(Boolean);
-            parts.forEach((part, i) => {
+            // For shared paths, skip the owner-ID segment (first part) —
+            // it's just a technical prefix, users shouldn't see it.
+            const startIdx = shared ? 1 : 0;
+            for (let i = startIdx; i < parts.length; i++) {
+                const part = parts[i];
                 const isLast = i === parts.length - 1;
                 const li = document.createElement('li');
                 li.className = 'breadcrumb-item' + (isLast ? ' active' : '');
@@ -1380,7 +1388,8 @@
                     li.textContent = part;   // textContent - never innerHTML for paths
                     li.setAttribute('aria-current', 'page');
                 } else {
-                    // Build cumulative path for navigation
+                    // Build cumulative path for navigation — always includes the
+                    // owner ID if this is a shared path so the backend can resolve it.
                     const target = parts.slice(0, i + 1).join('/') + '/';
                     const a = document.createElement('a');
                     a.href = buildNavUrl(target);
@@ -1389,7 +1398,7 @@
                     li.appendChild(a);
                 }
                 bc.appendChild(li);
-            });
+            }
         }
 
         // Delegated breadcrumb click - survives re-renders
@@ -1644,25 +1653,54 @@
                 actionsCell.appendChild(downloadBtn);
             }
 
-            // [✏] Edit button — rename (replaces old kebab)
-            const editBtn = document.createElement('button');
-            editBtn.type = 'button';
-            editBtn.className = 'btn-icon';
-            editBtn.setAttribute('aria-label', 'Rename');
-            editBtn.title = 'Rename';
-            editBtn.innerHTML = '<i class="bi bi-pencil"></i>';
-            editBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                if (file.isDirectory) {
-                    if (window.openRenameFolderDialog) window.openRenameFolderDialog(file);
-                } else {
-                    if (window.openRenameFileDialog) window.openRenameFileDialog(file);
-                }
-            });
-            actionsCell.appendChild(editBtn);
+            // [🔗] Share button — files only, and only if the file has an ID
+            if (file.id && !isSharedMode()) {
+                const shareBtn = document.createElement('button');
+                shareBtn.type = 'button';
+                shareBtn.className = 'btn-icon';
+                shareBtn.setAttribute('aria-label', 'Share ' + file.name);
+                shareBtn.title = 'Share with group';
+                shareBtn.innerHTML = '<i class="bi bi-share"></i>';
+                shareBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (window.openShareFileDialog) window.openShareFileDialog(file);
+                });
+                actionsCell.appendChild(shareBtn);
+            }
+
+
+            // [✏] Edit button — rename, hidden in shared-browse mode
+            if (!isSharedMode()) {
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'btn-icon';
+                editBtn.setAttribute('aria-label', 'Rename');
+                editBtn.title = 'Rename';
+                editBtn.innerHTML = '<i class="bi bi-pencil"></i>';
+                editBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (file.isDirectory) {
+                        if (window.openRenameFolderDialog) window.openRenameFolderDialog(file);
+                    } else {
+                        if (window.openRenameFileDialog) window.openRenameFileDialog(file);
+                    }
+                });
+                actionsCell.appendChild(editBtn);
+            }
 
             return tr;
         }
+
+        function isObjectIDString(s) {
+            return /^[0-9a-f]{24}$/.test(String(s || ''));
+        }
+
+        // Is the current folder a shared folder (browsing someone else's content)?
+        function isSharedMode() {
+            if (!currentFolderPath) return false;
+            return isObjectIDString(currentFolderPath.split('/')[0]);
+        }
+
 
         // Escape HTML to prevent XSS from file/folder names
         function escapeHtml(s) {
@@ -1710,6 +1748,17 @@
                 currentFolderPath = dirPath;
                 renderBreadcrumb(dirPath);
 
+                // Hide create/upload buttons while browsing a shared folder
+                const newFolderBtn = document.getElementById('newFolderButton');
+                const uploadBtn = document.getElementById('uploadButtonPage');
+                if (isSharedMode()) {
+                    if (newFolderBtn) newFolderBtn.style.display = 'none';
+                    if (uploadBtn) uploadBtn.style.display = 'none';
+                } else {
+                    if (newFolderBtn) newFolderBtn.style.display = '';
+                    if (uploadBtn) uploadBtn.style.display = '';
+                }
+
                 // Push URL state - skip when driven by popstate or refresh
                 if (push) history.pushState({ path: dirPath }, '', buildNavUrl(dirPath));
 
@@ -1734,9 +1783,267 @@
             }
         }
 
+        // Extract the parent folder from a full shared path (owner prefix stripped)
+        function getParentFolder(ownerId, path) {
+            if (!ownerId || !path) return '';
+            let rel = path;
+            if (rel.startsWith(ownerId + '/')) rel = rel.slice(ownerId.length + 1);
+            rel = rel.replace(/\/$/, '');       // drop trailing slash on folders
+            const idx = rel.lastIndexOf('/');
+            return idx < 0 ? '' : rel.slice(0, idx);
+        }
+
+        // Shared file row — read-only (info + download)
+        function rowShared(file) {
+            const icon = file.isDirectory ? 'bi-folder-fill' : 'bi-file-earmark-fill';
+            const kind = file.isDirectory ? 'Folder' : 'File';
+            const ownerName = file.ownerName || '';
+            const parentFolder = getParentFolder(file.ownerId, file.path);
+
+            // Build subtitle: "File · in testfoldergt · shared by Test Tester"
+            const parts = [kind];
+            if (parentFolder) parts.push('in ' + escapeHtml(parentFolder));
+            if (ownerName)    parts.push('shared by ' + escapeHtml(ownerName));
+            const subtitle = parts.join(' · ');
+
+            const displaySize = file.size ? parseInt(file.size, 10) : 0;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+        <td>
+            <div class="file-name">
+                <span class="icon ${file.isDirectory ? 'folder' : 'doc'}">
+                    <i class="bi ${icon}"></i>
+                </span>
+                <div>${escapeHtml(file.name)}<small>${subtitle}</small></div>
+            </div>
+        </td>
+        <td class="d-none d-md-table-cell text-soft">${formatSize(displaySize)}</td>
+        <td class="d-none d-md-table-cell text-soft">${escapeHtml(ownerName) || '—'}</td>
+        <td class="file-actions"></td>`;
+
+            // Click row → preview (files) or browse shared folder (folders) IN THE SHARED TABLE
+            tr.style.cursor = 'pointer';
+            tr.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                if (file.isDirectory) {
+                    openSharedFolder(file.path);
+                } else {
+                    previewFile(file);
+                }
+            });
+
+            const actionsCell = tr.querySelector('.file-actions');
+
+            const infoBtn = document.createElement('button');
+            infoBtn.type = 'button';
+            infoBtn.className = 'btn-icon';
+            infoBtn.setAttribute('aria-label', 'Information');
+            infoBtn.title = 'Info';
+            infoBtn.innerHTML = '<i class="bi bi-info-circle"></i>';
+            infoBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showFileInfo(file);
+            });
+            actionsCell.appendChild(infoBtn);
+
+            if (!file.isDirectory) {
+                const downloadBtn = document.createElement('button');
+                downloadBtn.type = 'button';
+                downloadBtn.className = 'btn-icon';
+                downloadBtn.setAttribute('aria-label', 'Download ' + file.name);
+                downloadBtn.title = 'Download';
+                downloadBtn.innerHTML = '<i class="bi bi-download"></i>';
+                downloadBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    downloadFile(file.path);
+                });
+                actionsCell.appendChild(downloadBtn);
+            }
+
+            return tr;
+        }
+
+        // Load shared files into #sharedFileTableBody (root of "Shared with me")
+        async function loadSharedWithMe() {
+            const sharedTbody = document.getElementById('sharedFileTableBody');
+            if (!sharedTbody) return;
+            const sharedCountEl = document.getElementById('sharedFileCount');
+
+            const token = localStorage.getItem('token');
+            if (!token) return;
+
+            // Reset shared browse state — we're back at the root list
+            sharedFolderPath = '';
+            renderSharedBreadcrumb('');
+
+            sharedTbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">Loading…</td></tr>`;
+
+            try {
+                const res = await fetch('/api/storage/shared?token=' + encodeURIComponent(token));
+                if (res.status === 401) { window.location.replace('login.html'); return; }
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(data.message || `HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                const files = data.files || [];
+
+                // Cache owner names so we can show "Shared by" when browsing
+                // inside a shared folder (ListFiles doesn't return owner info)
+                files.forEach(f => {
+                    if (f.ownerId && f.ownerName) sharedOwnerInfo[f.ownerId] = f.ownerName;
+                });
+
+                if (sharedCountEl) {
+                    sharedCountEl.textContent = files.length === 0
+                        ? 'No items'
+                        : files.length + (files.length === 1 ? ' item' : ' items');
+                }
+
+                document.querySelectorAll('.sidebar-link').forEach(link => {
+                    if (link.textContent.includes('Shared with me')) {
+                        const countEl = link.querySelector('.count');
+                        if (countEl) countEl.textContent = files.length;
+                    }
+                });
+
+                sharedTbody.innerHTML = '';
+                if (files.length === 0) {
+                    sharedTbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">No files have been shared with you yet.</td></tr>`;
+                    return;
+                }
+
+                files.forEach(f => sharedTbody.appendChild(rowShared(f)));
+            } catch (err) {
+                if (sharedCountEl) sharedCountEl.textContent = '—';
+                sharedTbody.innerHTML =
+                    `<tr><td colspan="4" class="text-danger p-3">Failed to load shared files: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        // Open a shared folder — loads its contents into the SHARED table
+        function openSharedFolder(folderPath) {
+            if (!folderPath) { loadSharedWithMe(); return; }
+            if (!folderPath.endsWith('/')) folderPath += '/';
+            sharedFolderPath = folderPath;
+            renderSharedBreadcrumb(folderPath);
+            loadSharedFolderContents(folderPath);
+        }
+
+        // Load contents of a shared folder into #sharedFileTableBody
+        async function loadSharedFolderContents(folderPath) {
+            const sharedTbody = document.getElementById('sharedFileTableBody');
+            if (!sharedTbody) return;
+            const sharedCountEl = document.getElementById('sharedFileCount');
+            const token = localStorage.getItem('token');
+            if (!token) return;
+
+            sharedTbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">Loading…</td></tr>`;
+
+            try {
+                const qs = new URLSearchParams();
+                qs.set('path', folderPath);
+                qs.set('token', token);
+
+                const res = await fetch('/api/storage/files?' + qs.toString());
+                if (res.status === 401) { window.location.replace('login.html'); return; }
+                if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(data.message || `HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                const files = data.files || [];
+                const ownerId = folderPath.split('/')[0];
+
+                if (sharedCountEl) {
+                    sharedCountEl.textContent = files.length === 0
+                        ? 'No items'
+                        : files.length + (files.length === 1 ? ' item' : ' items');
+                }
+
+                sharedTbody.innerHTML = '';
+                if (files.length === 0) {
+                    sharedTbody.innerHTML = `<tr><td colspan="4" class="text-soft p-3">This folder is empty.</td></tr>`;
+                    return;
+                }
+
+                // Enrich with owner info (cached from top-level shared list) so
+                // the "Shared by" column stays populated while browsing.
+                files
+                    .slice()
+                    .sort((a, b) => (b.isDirectory - a.isDirectory) || a.name.localeCompare(b.name))
+                    .forEach(f => {
+                        const enriched = {
+                            ...f,
+                            ownerId: ownerId,
+                            ownerName: sharedOwnerInfo[ownerId] || ''
+                        };
+                        sharedTbody.appendChild(rowShared(enriched));
+                    });
+
+            } catch (err) {
+                if (sharedCountEl) sharedCountEl.textContent = '—';
+                sharedTbody.innerHTML =
+                    `<tr><td colspan="4" class="text-danger p-3">Failed to load folder: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        // Render breadcrumb for shared section (replaces the subtitle <p>)
+        function renderSharedBreadcrumb(path) {
+            const sharedCard = document.getElementById('sharedFileTableBody')?.closest('.file-card');
+            if (!sharedCard) return;
+            const p = sharedCard.querySelector('.file-header p.text-soft');
+            if (!p) return;
+
+            if (!path) {
+                p.innerHTML = 'Files others have shared with you via groups.';
+                p.style.fontSize = '';
+                return;
+            }
+
+            const parts = path.replace(/\/$/, '').split('/').filter(Boolean);
+            const displayParts = parts.slice(1);   // skip owner ID prefix
+            const ownerId = parts[0];
+
+            let html = `<a href="#" data-shared-nav="" style="color: var(--brand); text-decoration: none;">Shared with me</a>`;
+            let cumPath = ownerId + '/';
+            displayParts.forEach((part, i) => {
+                cumPath += part + '/';
+                html += ` <i class="bi bi-chevron-right" style="font-size:.65rem; opacity:.5;"></i> `;
+                if (i === displayParts.length - 1) {
+                    html += `<span>${escapeHtml(part)}</span>`;
+                } else {
+                    html += `<a href="#" data-shared-nav="${escapeHtml(cumPath)}" style="color: var(--brand); text-decoration: none;">${escapeHtml(part)}</a>`;
+                }
+            });
+
+            p.innerHTML = html;
+            p.style.fontSize = '.88rem';
+
+            p.querySelectorAll('[data-shared-nav]').forEach(a => {
+                a.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const target = a.dataset.sharedNav;
+                    if (target === '') loadSharedWithMe();
+                    else openSharedFolder(target);
+                });
+            });
+        }
+
+
         // ---------- SEARCH FUNCTIONALITY ----------
         const searchInput = document.getElementById('navSearchInput');
         let searchTimeout = null;
+
+        // Hide/show the "Shared with me" card during search
+        function setSharedCardVisible(visible) {
+            const sharedTbody = document.getElementById('sharedFileTableBody');
+            if (!sharedTbody) return;
+            const sharedCard = sharedTbody.closest('.file-card');
+            if (sharedCard) sharedCard.style.display = visible ? '' : 'none';
+        }
 
         if (searchInput) {
             searchInput.addEventListener('input', (e) => {
@@ -1745,11 +2052,22 @@
                 // Clear previous timer
                 if (searchTimeout) clearTimeout(searchTimeout);
 
-                // If empty, reload the normal folder view
+                // Empty query → show shared section again + reload both views
                 if (query === '') {
+                    setSharedCardVisible(true);
                     load(currentFolderPath, false);
+
+                    // Restore shared view — preserve position if user was browsing a folder
+                    if (sharedFolderPath) {
+                        openSharedFolder(sharedFolderPath);
+                    } else {
+                        loadSharedWithMe();
+                    }
                     return;
                 }
+
+                // Non-empty query → hide shared section immediately, then search
+                setSharedCardVisible(false);
 
                 // Wait 300ms after user stops typing to hit the API
                 searchTimeout = setTimeout(() => performSearch(query), 300);
@@ -1788,6 +2106,7 @@
                 // Map the Elasticsearch results to the format the `row` function expects
                 results.forEach(item => {
                     const mappedFile = {
+                        id: item.id,
                         name: item.name,
                         path: item.path,
                         isDirectory: item.isDirectory,
@@ -1810,6 +2129,7 @@
 
         // Initial load
         load(pathFromUrl(), false);
+        loadSharedWithMe();
     })();
 
     // ---------- Folder renaming dialog ----------
@@ -2963,24 +3283,44 @@
                             'Authorization': 'Bearer ' + token,
                             ...idemHeaders()
                         },
+                        // FIX: camelCase field names — match the working curl and the
+                        // other successful calls in this codebase (e.g. /api/storage/share
+                        // sends fileId/groupId). Snake_case (group_id/user_id) was silently
+                        // failing to unmarshal into the proto fields.
                         body: JSON.stringify({
-                            group_id: groupId,
-                            user_id: email
+                            groupId: groupId,
+                            userId: email
                         })
                     });
 
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok) {
-                        if (res.status === 409 || data.code === 6) {
-                            throw new Error('User is already a member of this group.');
-                        }
-                        if (res.status === 404 || data.code === 5) {
+                        const raw = ((data.message || data.response) || '').toLowerCase();
+
+                        // Show the actual server message when it's meaningful
+                        if (raw.includes("couldn't find user") || raw.includes('user not found')) {
                             throw new Error('User with that email was not found.');
                         }
-                        if (res.status === 400 || data.code === 3) {
+                        if (raw.includes('group not found')) {
+                            throw new Error('Group not found, or you do not own it.');
+                        }
+                        if (raw.includes('already a member') || raw.includes('already part of group')) {
+                            throw new Error('User is already a member of this group.');
+                        }
+                        if (raw.includes('owner is already')) {
+                            throw new Error('The group owner is already a member.');
+                        }
+                        if (raw.includes('missing authorization') ||
+                            raw.includes('missing metadata') ||
+                            raw.includes('empty token') ||
+                            raw.includes('invalid or expired token')) {
+                            throw new Error('Your session has expired. Please sign in again.');
+                        }
+                        if (raw.includes('invalid') || raw.includes('required')) {
                             throw new Error(data.message || 'Invalid request.');
                         }
-                        throw new Error(data.message || `HTTP ${res.status}`);
+
+                        throw new Error(data.message || data.response || ('HTTP ' + res.status));
                     }
 
                     dialog.close('success');
@@ -3054,5 +3394,146 @@
         loadGroup();
     })();
 
+    // ---------- Share File Dialog ----------
+    window.openShareFileDialog = null;
 
+    (function initShareFileDialog() {
+        const dialog = document.getElementById('shareFileDialog');
+        if (!dialog) return;
+
+        const fileNameEl = document.getElementById('shareFileName');
+        const selectEl = document.getElementById('shareGroupSelect');
+        const userEmailInput = document.getElementById('shareUserEmail');
+        const groupSection = document.getElementById('shareGroupSection');
+        const userSection = document.getElementById('shareUserSection');
+        const radioGroup = document.getElementById('shareTargetGroup');
+        const radioUser = document.getElementById('shareTargetUser');
+        const confirmBtn = document.getElementById('shareFileConfirm');
+        const alertEl = document.getElementById('shareAlert');
+
+        let target = null;
+
+        function showError(msg) { setAlert(alertEl, msg, 'danger'); }
+        function hideAlert() { clearAlert(alertEl); }
+
+        // Toggle between group/user section based on radio selection
+        function updateTargetSection() {
+            const isUser = radioUser && radioUser.checked;
+            if (groupSection) groupSection.style.display = isUser ? 'none' : '';
+            if (userSection) userSection.style.display = isUser ? '' : 'none';
+        }
+        if (radioGroup) radioGroup.addEventListener('change', updateTargetSection);
+        if (radioUser) radioUser.addEventListener('change', updateTargetSection);
+
+        wireDialogClose(dialog);
+
+        window.openShareFileDialog = async function (file) {
+            target = { id: file.id, name: file.name, isDirectory: !!file.isDirectory };
+            fileNameEl.textContent = (file.isDirectory ? '📁 ' : '') + file.name;
+
+            // Reset form
+            selectEl.innerHTML = '<option value="">Loading groups…</option>';
+            if (userEmailInput) userEmailInput.value = '';
+            if (radioGroup) radioGroup.checked = true;   // default to group
+            updateTargetSection();
+
+            confirmBtn.disabled = true;
+            hideAlert();
+            dialog.showModal();
+
+            const token = localStorage.getItem('token');
+            if (!token) { dialog.close(); return; }
+
+            try {
+                const res = await fetch('/api/sharing/groups/list', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const groups = data.groups || [];
+
+                if (groups.length === 0) {
+                    selectEl.innerHTML = '<option value="">No groups yet — use "Individual user" instead</option>';
+                } else {
+                    selectEl.innerHTML = '<option value="">— select a group —</option>';
+                    groups.forEach(g => {
+                        const opt = document.createElement('option');
+                        opt.value = g.id;
+                        opt.textContent = g.name;
+                        selectEl.appendChild(opt);
+                    });
+                }
+                confirmBtn.disabled = false;   // allow confirm even if no groups (user mode still works)
+            } catch (err) {
+                selectEl.innerHTML = '<option value="">Failed to load groups</option>';
+                showError('Could not load your groups: ' + err.message);
+                confirmBtn.disabled = false;   // still allow user mode
+            }
+        };
+
+        confirmBtn.addEventListener('click', async () => {
+            if (!target) return;
+            const isUser = radioUser && radioUser.checked;
+            const token = localStorage.getItem('token');
+            if (!token) { showError('Your session has expired. Please sign in again.'); return; }
+
+            let payload;
+            if (isUser) {
+                const email = (userEmailInput.value || '').trim().toLowerCase();
+                if (!email) { showError('Please enter a user email.'); return; }
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+                    showError('Please enter a valid email address.'); return;
+                }
+                payload = target.isDirectory
+                    ? { folderId: target.id, userEmail: email, token: token }
+                    : { fileId:   target.id, userEmail: email, token: token };
+            } else {
+                const groupId = selectEl.value;
+                if (!groupId) { showError('Please select a group.'); return; }
+                payload = target.isDirectory
+                    ? { folderId: target.id, groupId: groupId, token: token }
+                    : { fileId:   target.id, groupId: groupId, token: token };
+            }
+
+            const original = confirmBtn.innerHTML;
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sharing…';
+            hideAlert();
+
+            try {
+                const endpoint = target.isDirectory ? '/api/storage/share/folder' : '/api/storage/share';
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token,
+                        'x-idempotency-key': crypto.randomUUID()
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const raw = (data.message || '').toLowerCase();
+                    if (raw.includes("couldn't find user") || raw.includes('user not found') || raw.includes('user with that email')) {
+                        throw new Error('User with that email was not found.');
+                    }
+                    if (raw.includes('group not found')) {
+                        throw new Error('Group not found, or you do not own it.');
+                    }
+                    if (raw.includes('cannot share') || raw.includes('yourself')) {
+                        throw new Error('You cannot share a file with yourself.');
+                    }
+                    throw new Error(data.message || `HTTP ${res.status}`);
+                }
+
+                console.log('Shared:', data);
+                dialog.close('success');
+            } catch (err) {
+                showError(err.message || 'Share failed.');
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = original;
+            }
+        });
+    })();
 })();

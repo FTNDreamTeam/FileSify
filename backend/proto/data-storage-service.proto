@@ -16,6 +16,10 @@ service StorageService {
   rpc DownloadFile(DownloadFileRequest) returns (stream DownloadFileResponse);
   rpc GetFileMetadata(GetFileMetadataRequest) returns (FileMetaData);
   rpc Search(SearchRequest) returns (SearchResponse);
+  rpc ListSharedWithMe(ListSharedWithMeRequest) returns (ListSharedWithMeResponse);
+  rpc ShareFile(ShareFileRequest) returns (ShareFileResponse);
+  rpc ShareFolder(ShareFolderRequest) returns (ShareFolderResponse);
+
 }
 
 message CreateFolderRequest {
@@ -69,6 +73,7 @@ message FileInfo {
   bool is_directory = 2;
   int64 size = 3;
   string path = 4;
+  string id = 5;
 }
 
 message ListFilesResponse {
@@ -128,4 +133,45 @@ message SearchResult {
 
 message SearchResponse {
   repeated SearchResult results = 1;
+}
+
+message ListSharedWithMeRequest {
+  optional string token = 1;
+}
+
+message SharedFileInfo {
+  string id = 1;
+  string name = 2;
+  bool is_directory = 3;
+  int64 size = 4;
+  string path = 5;
+  string owner_id = 6;
+  string owner_name = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message ListSharedWithMeResponse {
+  repeated SharedFileInfo files = 1;
+}
+
+message ShareFileRequest {
+  string file_id = 1;
+  string group_id = 2;
+  optional string token = 3;
+  string user_email = 4;   // if set, share with this user (group_id ignored)
+}
+
+message ShareFileResponse {
+  string message = 1;
+}
+
+message ShareFolderRequest {
+  string folder_id = 1;
+  string group_id = 2;
+  optional string token = 3;
+  string user_email = 4;   // if set, share with this user (group_id ignored)
+}
+
+message ShareFolderResponse {
+  string message = 1;
 }

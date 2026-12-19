@@ -39,3 +39,4 @@ backend/user-service/logs/
 *.csr
 *.srl
 *.crt
+/backend/bigfile.bin

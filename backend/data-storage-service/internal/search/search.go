@@ -186,7 +186,7 @@ type SearchResult struct {
 }
 
 // Search performs a fuzzy, partial-match search restricted to files the user has access to
-func (c *Client) Search(ctx context.Context, userID, query string, limit int) ([]SearchResult, error) {
+func (c *Client) Search(ctx context.Context, principalIDs []string, query string, limit int) ([]SearchResult, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20 // Default page size
 	}
@@ -198,7 +198,7 @@ func (c *Client) Search(ctx context.Context, userID, query string, limit int) ([
 		body = map[string]interface{}{
 			"size": limit,
 			"query": map[string]interface{}{
-				"term": map[string]interface{}{"accessible_by": userID},
+				"terms": map[string]interface{}{"accessible_by": principalIDs},
 			},
 			"sort": []interface{}{
 				map[string]interface{}{"created_at": map[string]interface{}{"order": "desc"}},
@@ -240,7 +240,7 @@ func (c *Client) Search(ctx context.Context, userID, query string, limit int) ([
 					// Access Control: Only return documents where the user is in `accessible_by`
 					"filter": []interface{}{
 						map[string]interface{}{
-							"term": map[string]interface{}{"accessible_by": userID},
+							"terms": map[string]interface{}{"accessible_by": principalIDs},
 						},
 					},
 				},

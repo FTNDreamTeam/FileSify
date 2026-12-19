@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -40,6 +41,330 @@ OPTIONAL MATCH (owner:User {id: $callerID})-[o:OWNS]->(g)
 OPTIONAL MATCH (m:User {id: $memberID})-[r:MEMBER_OF]->(g)
 FOREACH (_ IN CASE WHEN o IS NOT NULL AND r IS NOT NULL THEN [1] ELSE [] END | DELETE r)
 RETURN o AS isOwner, r AS memberRel`
+
+const listGroupMembersQuery = `
+MATCH (u:User)-[:MEMBER_OF]->(g:Group {id: $groupID})
+RETURN u.id AS user_id`
+
+const listUserGroupsQuery = `
+MATCH (u:User {id: $userID})-[:MEMBER_OF]->(g:Group)
+RETURN g.id AS group_id`
+
+// Share with a group: (Group)-[:CAN_ACCESS]->(File)
+const shareResourceGroupQuery = `
+MATCH (g:Group {id: $targetID})
+MERGE (f:File {id: $resourceID})
+  ON CREATE SET f.name = $resourceName, f.owner_id = $ownerID, f.created_at = $now
+MERGE (g)-[r:CAN_ACCESS]->(f)
+  ON CREATE SET r.shared_at = $now, r.shared_by = $ownerID
+RETURN r.shared_at AS sharedAt`
+
+// Share with a single user: (User)-[:CAN_ACCESS]->(File)
+const shareResourceUserQuery = `
+MERGE (u:User {id: $targetID})
+MERGE (f:File {id: $resourceID})
+  ON CREATE SET f.name = $resourceName, f.owner_id = $ownerID, f.created_at = $now
+MERGE (u)-[r:CAN_ACCESS]->(f)
+  ON CREATE SET r.shared_at = $now, r.shared_by = $ownerID
+RETURN r.shared_at AS sharedAt`
+
+// UNION of direct user access + group-mediated access
+const listAccessibleResourcesQuery = `
+MATCH (u:User {id: $userID})-[:CAN_ACCESS]->(f:File)
+WHERE f.owner_id <> $userID
+RETURN DISTINCT f.id AS id, f.name AS name, f.owner_id AS owner_id
+UNION
+MATCH (u:User {id: $userID})-[:MEMBER_OF]->(g:Group)-[:CAN_ACCESS]->(f:File)
+WHERE f.owner_id <> $userID
+RETURN DISTINCT f.id AS id, f.name AS name, f.owner_id AS owner_id`
+
+// Access check must handle BOTH direct user edge and group-mediated edge
+const checkAccessQuery = `
+MATCH (f:File {id: $resourceID})
+MATCH (u:User {id: $userID})
+OPTIONAL MATCH (u)-[r1:CAN_ACCESS]->(f)
+OPTIONAL MATCH (u)-[:MEMBER_OF]->(g:Group)-[r2:CAN_ACCESS]->(f)
+RETURN (r1 IS NOT NULL OR r2 IS NOT NULL) AS allowed`
+
+// Return BOTH group accessors and direct user accessors
+const listResourceAccessorsQuery = `
+MATCH (f:File {id: $resourceID})
+OPTIONAL MATCH (f)<-[:CAN_ACCESS]-(g:Group)
+OPTIONAL MATCH (f)<-[:CAN_ACCESS]-(u:User)
+RETURN f.owner_id AS owner_id,
+       collect(DISTINCT g.id) AS group_ids,
+       collect(DISTINCT u.id) AS user_ids`
+
+func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResourceRequest) (*pb.ShareResourceResponse, error) {
+	if req.GetOwnerId() == "" || req.GetResourceId() == "" || req.GetTargetId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "owner_id, resource_id, and target_id are required")
+	}
+	if req.GetResourceKind() != "file" && req.GetResourceKind() != "folder" {
+		return nil, status.Error(codes.InvalidArgument, "resource_kind must be 'file' or 'folder'")
+	}
+	if req.GetTargetKind() != "group" && req.GetTargetKind() != "user" {
+		return nil, status.Error(codes.InvalidArgument, "target_kind must be 'group' or 'user'")
+	}
+
+	// Pick the Cypher query based on target_kind
+	query := shareResourceGroupQuery
+	successMsg := "resource shared with group"
+	if req.GetTargetKind() == "user" {
+		query = shareResourceUserQuery
+		successMsg = "resource shared with user"
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
+	defer session.Close(ctx)
+
+	_, txErr := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, query, map[string]any{
+			"targetID":     req.GetTargetId(),
+			"resourceID":   req.GetResourceId(),
+			"resourceName": req.GetResourceName(),
+			"ownerID":      req.GetOwnerId(),
+			"now":          time.Now().Unix(),
+		})
+		if err != nil {
+			return nil, err
+		}
+		recs, err := result.Collect(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(recs) == 0 {
+			// Group query starts with MATCH so empty result = group not found.
+			// User query starts with MERGE so always returns a row — no group-not-found
+			// case, but we still return a clear error if something odd happened.
+			if req.GetTargetKind() == "group" {
+				return nil, status.Error(codes.NotFound, "group not found")
+			}
+			return nil, status.Error(codes.NotFound, "user not found")
+		}
+		return nil, nil
+	})
+	if txErr != nil {
+		if _, ok := status.FromError(txErr); ok {
+			return nil, txErr
+		}
+		log.Printf("[ShareResource] Neo4j error: %v", txErr)
+		return nil, status.Error(codes.Internal, "failed to create share")
+	}
+
+	return &pb.ShareResourceResponse{Message: successMsg}, nil
+}
+
+func (s *SharingServer) ListAccessibleResources(ctx context.Context, req *pb.ListAccessibleResourcesRequest) (*pb.ListAccessibleResourcesResponse, error) {
+	if req.GetUserId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "user_id is required")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	res, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, listAccessibleResourcesQuery, map[string]any{"userID": req.GetUserId()})
+		if err != nil {
+			return nil, err
+		}
+		var out []*pb.AccessibleResource
+		for result.Next(ctx) {
+			rec := result.Record()
+			id, _ := rec.Get("id")
+			name, _ := rec.Get("name")
+			ownerID, _ := rec.Get("owner_id")
+			out = append(out, &pb.AccessibleResource{
+				Id:      fmt.Sprint(id),
+				Name:    fmt.Sprint(name),
+				Kind:    "file",
+				OwnerId: fmt.Sprint(ownerID),
+			})
+		}
+		if err := result.Err(); err != nil {
+			return nil, err
+		}
+		return out, nil
+	})
+	if err != nil {
+		log.Printf("[ListAccessibleResources] Neo4j error: %v", err)
+		return nil, status.Error(codes.Internal, "failed to list accessible resources")
+	}
+	resources := res.([]*pb.AccessibleResource)
+	if resources == nil {
+		resources = []*pb.AccessibleResource{}
+	}
+	return &pb.ListAccessibleResourcesResponse{Resources: resources}, nil
+}
+
+func (s *SharingServer) CheckAccess(ctx context.Context, req *pb.CheckAccessRequest) (*pb.CheckAccessResponse, error) {
+	if req.GetUserId() == "" || req.GetResourceId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "user_id and resource_id are required")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	res, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, checkAccessQuery, map[string]any{
+			"userID":     req.GetUserId(),
+			"resourceID": req.GetResourceId(),
+		})
+		if err != nil {
+			return nil, err
+		}
+		rec, err := result.Single(ctx)
+		if err != nil {
+			return false, nil
+		}
+		allowed, _ := rec.Get("allowed")
+		if b, ok := allowed.(bool); ok {
+			return b, nil
+		}
+		return false, nil
+	})
+	if err != nil {
+		log.Printf("[CheckAccess] Neo4j error: %v", err)
+		return &pb.CheckAccessResponse{Allowed: false}, nil
+	}
+	return &pb.CheckAccessResponse{Allowed: res.(bool)}, nil
+}
+
+func (s *SharingServer) ListGroupMembers(ctx context.Context, req *pb.ListGroupMembersRequest) (*pb.ListGroupMembersResponse, error) {
+	if req.GetGroupId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "group_id is required")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	res, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, listGroupMembersQuery, map[string]any{"groupID": req.GetGroupId()})
+		if err != nil {
+			return nil, err
+		}
+		var out []string
+		for result.Next(ctx) {
+			rec := result.Record()
+			if uid, _ := rec.Get("user_id"); uid != nil {
+				out = append(out, fmt.Sprint(uid))
+			}
+		}
+		return out, result.Err()
+	})
+	if err != nil {
+		log.Printf("[ListGroupMembers] Neo4j error: %v", err)
+		return nil, status.Error(codes.Internal, "failed to list group members")
+	}
+	ids := res.([]string)
+	if ids == nil {
+		ids = []string{}
+	}
+	return &pb.ListGroupMembersResponse{UserIds: ids}, nil
+}
+
+func (s *SharingServer) ListUserGroups(ctx context.Context, req *pb.ListUserGroupsRequest) (*pb.ListUserGroupsResponse, error) {
+	if req.GetUserId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "user_id is required")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	res, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, listUserGroupsQuery, map[string]any{"userID": req.GetUserId()})
+		if err != nil {
+			return nil, err
+		}
+		var out []string
+		for result.Next(ctx) {
+			rec := result.Record()
+			if gid, _ := rec.Get("group_id"); gid != nil {
+				out = append(out, fmt.Sprint(gid))
+			}
+		}
+		return out, result.Err()
+	})
+	if err != nil {
+		log.Printf("[ListUserGroups] Neo4j error: %v", err)
+		return nil, status.Error(codes.Internal, "failed to list user groups")
+	}
+	ids := res.([]string)
+	if ids == nil {
+		ids = []string{}
+	}
+	return &pb.ListUserGroupsResponse{GroupIds: ids}, nil
+}
+
+func (s *SharingServer) ListResourceAccessors(ctx context.Context, req *pb.ListResourceAccessorsRequest) (*pb.ListResourceAccessorsResponse, error) {
+	if req.GetResourceId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "resource_id is required")
+	}
+
+	session := s.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	res, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, listResourceAccessorsQuery, map[string]any{"resourceID": req.GetResourceId()})
+		if err != nil {
+			return nil, err
+		}
+		rec, err := result.Single(ctx)
+		if err != nil {
+			return &pb.ListResourceAccessorsResponse{}, nil
+		}
+
+		ownerID, _ := rec.Get("owner_id")
+		groupIDsRaw, _ := rec.Get("group_ids")
+		userIDsRaw, _ := rec.Get("user_ids")
+
+		owner := ""
+		if ownerID != nil {
+			owner = fmt.Sprint(ownerID)
+		}
+
+		var groupIDs []string
+		if arr, ok := groupIDsRaw.([]any); ok {
+			for _, item := range arr {
+				if item != nil {
+					groupIDs = append(groupIDs, fmt.Sprint(item))
+				}
+			}
+		}
+
+		var directUsers []string
+		if arr, ok := userIDsRaw.([]any); ok {
+			for _, item := range arr {
+				if item != nil {
+					directUsers = append(directUsers, fmt.Sprint(item))
+				}
+			}
+		}
+
+		// UserIDs = owner + direct user accessors (deduped)
+		seen := map[string]bool{}
+		var userIDs []string
+		if owner != "" {
+			seen[owner] = true
+			userIDs = append(userIDs, owner)
+		}
+		for _, uid := range directUsers {
+			if uid != "" && !seen[uid] {
+				seen[uid] = true
+				userIDs = append(userIDs, uid)
+			}
+		}
+
+		return &pb.ListResourceAccessorsResponse{
+			UserIds:  userIDs,
+			GroupIds: groupIDs,
+		}, nil
+	})
+	if err != nil {
+		log.Printf("[ListResourceAccessors] Neo4j error: %v", err)
+		return nil, status.Error(codes.Internal, "failed to list resource accessors")
+	}
+	return res.(*pb.ListResourceAccessorsResponse), nil
+}
 
 type SharingServer struct {
 	pb.UnimplementedSharingServiceServer

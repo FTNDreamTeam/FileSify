@@ -6,11 +6,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	sharingpb "gen/sharing-service-gen"
 	"io"
 	"log"
 	"math"
 	"mime"
 	"path"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -18,6 +21,7 @@ import (
 	userpb "gen/user-service-gen"
 
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency"
+	"google.golang.org/genproto/googleapis/type/date"
 
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/cache"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/db"
@@ -35,30 +39,33 @@ import (
 
 type StorageServer struct {
 	pb.UnimplementedStorageServiceServer
-	Store        storage.ObjectStore
-	UserClient   userpb.UserServiceClient
-	FileMeta     *mongo.Collection
-	FolderMeta   *mongo.Collection
-	SearchClient *search.Client
-	tokenCache   *cache.Cache
-	quotaCache   *cache.QuotaCache
-	idemStore    *idempotency.Store
+	Store         storage.ObjectStore
+	UserClient    userpb.UserServiceClient
+	SharingClient sharingpb.SharingServiceClient
+	FileMeta      *mongo.Collection
+	FolderMeta    *mongo.Collection
+	SearchClient  *search.Client
+	tokenCache    *cache.Cache
+	quotaCache    *cache.QuotaCache
+	idemStore     *idempotency.Store
 }
 
 func NewStorageServer(store storage.ObjectStore,
 	userClient userpb.UserServiceClient,
 	fileMeta *mongo.Collection,
 	folderMeta *mongo.Collection,
-	searchClient *search.Client) *StorageServer {
+	searchClient *search.Client,
+	sharingClient sharingpb.SharingServiceClient) *StorageServer {
 	return &StorageServer{
-		Store:        store,
-		UserClient:   userClient,
-		FileMeta:     fileMeta,
-		FolderMeta:   folderMeta,
-		SearchClient: searchClient,
-		tokenCache:   cache.New(60 * time.Second),
-		quotaCache:   cache.NewQuotaCache(60 * time.Second),
-		idemStore:    idempotency.New(time.Hour),
+		Store:         store,
+		UserClient:    userClient,
+		SharingClient: sharingClient,
+		FileMeta:      fileMeta,
+		FolderMeta:    folderMeta,
+		SearchClient:  searchClient,
+		tokenCache:    cache.New(60 * time.Second),
+		quotaCache:    cache.NewQuotaCache(60 * time.Second),
+		idemStore:     idempotency.New(time.Hour),
 	}
 }
 
@@ -137,6 +144,7 @@ func (s *StorageServer) createFolder(ctx context.Context, req *pb.CreateFolderRe
 		}
 		finalPath := userID + "/" + folderPath // Folders in Silo must end with a slash
 		folderPath = finalPath
+		fileMeta.Path = folderPath // keep Mongo metadata in sync with the prefixed path
 
 		fileMeta.Owner, err = primitive.ObjectIDFromHex(userID)
 		if err != nil {
@@ -394,10 +402,54 @@ func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest)
 	// UserID/path/
 	cleanPath := strings.Trim(path.Clean("/"+requestPath), "/")
 
-	// Ensures users can only see files inside their own root folder (UserID/)
-	prefix := userID + "/"
-	if cleanPath != "" {
-		prefix += cleanPath + "/"
+	// Detect shared path: if the first segment is an ObjectID (24 hex), the
+	// path already includes an owner prefix — don't prepend userID. Verify
+	// access via Sharing service instead.
+	isShared := cleanPath != "" && isObjectIDPrefix(cleanPath)
+
+	var prefix string
+	if isShared {
+		prefix = cleanPath
+		if !strings.HasSuffix(prefix, "/") {
+			prefix += "/"
+		}
+
+		// If it's not the user's own path, check access via Sharing service
+		sharedOwnerID := strings.Split(cleanPath, "/")[0]
+		if sharedOwnerID != userID {
+			if s.SharingClient == nil {
+				return nil, status.Error(codes.PermissionDenied, "access denied")
+			}
+
+			// Look up the folder by its full prefixed name in MongoDB
+			var folderMeta db.FolderMeta
+			err := s.FolderMeta.FindOne(ctx, bson.M{"name": prefix}).Decode(&folderMeta)
+			if err != nil {
+				if errors.Is(err, mongo.ErrNoDocuments) {
+					return nil, status.Error(codes.NotFound, "shared folder not found")
+				}
+				log.Printf("listfiles: shared folder lookup failed: %v", err)
+				return nil, status.Error(codes.Internal, "metadata lookup failed")
+			}
+
+			allowed, err := s.SharingClient.CheckAccess(ctx, &sharingpb.CheckAccessRequest{
+				UserId:     userID,
+				ResourceId: folderMeta.ID.Hex(),
+			})
+			if err != nil {
+				log.Printf("listfiles: CheckAccess failed: %v", err)
+				return nil, status.Error(codes.Internal, "access check failed")
+			}
+			if !allowed.GetAllowed() {
+				return nil, status.Error(codes.PermissionDenied, "access denied")
+			}
+		}
+	} else {
+		// Own path — existing behavior
+		prefix = userID + "/"
+		if cleanPath != "" {
+			prefix += cleanPath + "/"
+		}
 	}
 
 	// "Recursive: false" means we only get the immediate files/folders, not sub-folders.
@@ -437,8 +489,68 @@ func (s *StorageServer) ListFiles(ctx context.Context, req *pb.ListFilesRequest)
 		})
 	}
 
-	return &pb.ListFilesResponse{Files: files}, nil
+	// Populate IDs from MongoDB by matching full paths.
+	// Needed so the frontend has a stable identifier to pass to ShareFile / GetFileMetadata.
+	if len(files) > 0 {
+		filePaths := []string{}
+		folderPaths := []string{}
+		for _, f := range files {
+			// For shared paths, f.Path is already the full path (owner prefix
+			// included) — don't double-prefix. For own paths, prepend userID.
+			var fullPath string
+			if isObjectIDPrefix(f.Path) {
+				fullPath = f.Path
+			} else {
+				fullPath = userID + "/" + f.Path
+			}
+			if f.IsDirectory {
+				folderPaths = append(folderPaths, fullPath)
+			} else {
+				filePaths = append(filePaths, fullPath)
+			}
+		}
 
+		idByPath := map[string]string{}
+
+		if len(filePaths) > 0 {
+			if cursor, err := s.FileMeta.Find(ctx, bson.M{"path": bson.M{"$in": filePaths}}); err == nil {
+				for cursor.Next(ctx) {
+					var m db.FileMeta
+					if cursor.Decode(&m) == nil {
+						idByPath[m.Path] = m.ID.Hex()
+					}
+				}
+				cursor.Close(ctx)
+			}
+		}
+
+		if len(folderPaths) > 0 {
+			// FolderMeta stores path under the "name" bson tag
+			if cursor, err := s.FolderMeta.Find(ctx, bson.M{"name": bson.M{"$in": folderPaths}}); err == nil {
+				for cursor.Next(ctx) {
+					var m db.FolderMeta
+					if cursor.Decode(&m) == nil {
+						idByPath[m.Path] = m.ID.Hex()
+					}
+				}
+				cursor.Close(ctx)
+			}
+		}
+
+		for _, f := range files {
+			var fullPath string
+			if isObjectIDPrefix(f.Path) {
+				fullPath = f.Path
+			} else {
+				fullPath = userID + "/" + f.Path
+			}
+			if id, ok := idByPath[fullPath]; ok {
+				f.Id = id
+			}
+		}
+	}
+
+	return &pb.ListFilesResponse{Files: files}, nil
 }
 
 func (s *StorageServer) RenameFolder(ctx context.Context, req *pb.RenameFolderRequest) (*pb.RenameFolderResponse, error) {
@@ -669,35 +781,48 @@ func (s *StorageServer) DownloadFile(req *pb.DownloadFileRequest, stream pb.Stor
 		return status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 
-	ownerID, err := primitive.ObjectIDFromHex(userID)
-	if err != nil {
-		return status.Error(codes.Unauthenticated, "invalid user id in token")
-	}
-
 	relPath := strings.TrimPrefix(req.GetPath(), "/")
 	if relPath == "" {
 		return status.Error(codes.InvalidArgument, "path is required")
 	}
 
-	// Build Silo key
+	// Build Silo key. If relPath starts with any valid ObjectID prefix (24 hex chars),
+	// it's already a full path (e.g. a shared file from another owner) — use as-is.
 	siloKey := userID + "/" + relPath
 	if strings.HasPrefix(relPath, userID+"/") {
 		siloKey = relPath
+	} else if isObjectIDPrefix(relPath) {
+		siloKey = relPath
 	}
 
-	// Ownership check
+	// Look up file by path (owner-independent)
 	var meta db.FileMeta
-	err = s.FileMeta.FindOne(stream.Context(), bson.M{
-		"path":  siloKey,
-		"owner": ownerID,
-	}).Decode(&meta)
+	err = s.FileMeta.FindOne(stream.Context(), bson.M{"path": siloKey}).Decode(&meta)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			log.Printf("download: not found or not owned path=%q user=%q", siloKey, userID)
+			log.Printf("download: not found path=%q user=%q", siloKey, userID)
 			return status.Error(codes.NotFound, "file not found")
 		}
 		log.Printf("download: metadata lookup failed: %v", err)
 		return status.Error(codes.Internal, "metadata lookup failed")
+	}
+
+	// Access check: owner OR shared via group
+	if meta.Owner.Hex() != userID {
+		if s.SharingClient == nil {
+			return status.Error(codes.PermissionDenied, "access denied")
+		}
+		allowed, err := s.SharingClient.CheckAccess(stream.Context(), &sharingpb.CheckAccessRequest{
+			UserId:     userID,
+			ResourceId: meta.ID.Hex(),
+		})
+		if err != nil {
+			log.Printf("download: CheckAccess failed for %s/%s: %v", userID, meta.ID.Hex(), err)
+			return status.Error(codes.Internal, "access check failed")
+		}
+		if !allowed.GetAllowed() {
+			return status.Error(codes.PermissionDenied, "access denied")
+		}
 	}
 
 	// Stat Silo
@@ -778,33 +903,98 @@ func (s *StorageServer) GetFileMetadata(ctx context.Context, req *pb.GetFileMeta
 		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 
-	ownerID, err := primitive.ObjectIDFromHex(userID)
-	if err != nil {
-		return nil, status.Error(codes.Unauthenticated, "invalid user id in token")
-	}
-
 	relPath := strings.TrimPrefix(req.GetPath(), "/")
 	if relPath == "" {
 		return nil, status.Error(codes.InvalidArgument, "path is required")
 	}
 
+	// Build Silo key. If relPath starts with any valid ObjectID prefix (24 hex chars),
+	// it's already a full path (e.g. a shared file from another owner) — use as-is.
 	siloKey := userID + "/" + relPath
 	if strings.HasPrefix(relPath, userID+"/") {
 		siloKey = relPath
+	} else if isObjectIDPrefix(relPath) {
+		siloKey = relPath
 	}
 
-	// Look up
+	// ---------- FOLDER branch ----------
+	// Folders are stored in FolderMeta (field `name`), not FileMeta.
+	// Detect by trailing slash.
+	if strings.HasSuffix(siloKey, "/") {
+		var folderMeta db.FolderMeta
+		err = s.FolderMeta.FindOne(ctx, bson.M{"name": siloKey}).Decode(&folderMeta)
+		if err != nil {
+			if errors.Is(err, mongo.ErrNoDocuments) {
+				return nil, status.Error(codes.NotFound, "folder not found")
+			}
+			log.Printf("metadata: folder DB lookup failed: %v", err)
+			return nil, status.Error(codes.Internal, "metadata lookup failed")
+		}
+
+		// Access check: owner OR shared via group
+		if folderMeta.Owner.Hex() != userID {
+			if s.SharingClient == nil {
+				return nil, status.Error(codes.PermissionDenied, "access denied")
+			}
+			allowed, err := s.SharingClient.CheckAccess(ctx, &sharingpb.CheckAccessRequest{
+				UserId:     userID,
+				ResourceId: folderMeta.ID.Hex(),
+			})
+			if err != nil {
+				log.Printf("metadata: CheckAccess failed for folder %s: %v", folderMeta.ID.Hex(), err)
+				return nil, status.Error(codes.Internal, "access check failed")
+			}
+			if !allowed.GetAllowed() {
+				return nil, status.Error(codes.PermissionDenied, "access denied")
+			}
+		}
+
+		// Build folder metadata response
+		createdTime := folderMeta.Created.Time()
+		folderName := path.Base(strings.TrimSuffix(folderMeta.Path, "/"))
+		return &pb.FileMetaData{
+			Id:       folderMeta.ID.Hex(),
+			Name:     folderName,
+			MimeType: "application/x-directory",
+			Path:     folderMeta.Path,
+			UserId:   folderMeta.Owner.Hex(),
+			Size:     0,
+			DateCreatedAt: &date.Date{
+				Year:  int32(createdTime.Year()),
+				Month: int32(createdTime.Month()),
+				Day:   int32(createdTime.Day()),
+			},
+			TimeCreatedAt: timestamppb.New(createdTime),
+		}, nil
+	}
+
+	// ---------- FILE branch (existing code) ----------
 	var meta db.FileMeta
-	err = s.FileMeta.FindOne(ctx, bson.M{
-		"path":  siloKey,
-		"owner": ownerID,
-	}).Decode(&meta)
+	err = s.FileMeta.FindOne(ctx, bson.M{"path": siloKey}).Decode(&meta)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, status.Error(codes.NotFound, "file not found")
 		}
 		log.Printf("metadata: DB lookup failed: %v", err)
 		return nil, status.Error(codes.Internal, "metadata lookup failed")
+	}
+
+	// Access check: owner OR shared via group
+	if meta.Owner.Hex() != userID {
+		if s.SharingClient == nil {
+			return nil, status.Error(codes.PermissionDenied, "access denied")
+		}
+		allowed, err := s.SharingClient.CheckAccess(ctx, &sharingpb.CheckAccessRequest{
+			UserId:     userID,
+			ResourceId: meta.ID.Hex(),
+		})
+		if err != nil {
+			log.Printf("metadata: CheckAccess failed for %s/%s: %v", userID, meta.ID.Hex(), err)
+			return nil, status.Error(codes.Internal, "access check failed")
+		}
+		if !allowed.GetAllowed() {
+			return nil, status.Error(codes.PermissionDenied, "access denied")
+		}
 	}
 
 	// Stat Silo for accurate size + content type
@@ -849,7 +1039,18 @@ func (s *StorageServer) Search(ctx context.Context, req *pb.SearchRequest) (*pb.
 		return nil, status.Error(codes.Unavailable, "search backend not configured")
 	}
 
-	results, err := s.SearchClient.Search(ctx, userID, req.GetQuery(), int(req.GetLimit()))
+	// Build list of principals (user + all groups the user belongs to)
+	// This allows the ES filter to match files shared via group membership
+	principals := []string{userID}
+	if s.SharingClient != nil {
+		if groupsResp, err := s.SharingClient.ListUserGroups(ctx, &sharingpb.ListUserGroupsRequest{UserId: userID}); err == nil {
+			principals = append(principals, groupsResp.GetGroupIds()...)
+		} else {
+			log.Printf("WARN: search: failed to fetch user groups for %s: %v", userID, err)
+		}
+	}
+
+	results, err := s.SearchClient.Search(ctx, principals, req.GetQuery(), int(req.GetLimit()))
 	if err != nil {
 		log.Printf("search failed user=%s q=%q: %v", userID, req.GetQuery(), err)
 		return nil, status.Error(codes.Internal, "search failed")
@@ -870,4 +1071,424 @@ func (s *StorageServer) Search(ctx context.Context, req *pb.SearchRequest) (*pb.
 		})
 	}
 	return out, nil
+}
+
+// isObjectIDPrefix returns true if the given path starts with a 24-char hex prefix
+// (a MongoDB ObjectID), indicating the path already includes an owner prefix.
+func isObjectIDPrefix(p string) bool {
+	if len(p) < 24 {
+		return false
+	}
+	first := p[:24]
+	if len(p) > 24 && p[24] != '/' {
+		return false
+	}
+	for _, c := range first {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *StorageServer) ShareFile(ctx context.Context, req *pb.ShareFileRequest) (*pb.ShareFileResponse, error) {
+	if req.GetToken() == "" {
+		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
+	}
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
+	}
+	if req.GetFileId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "file_id is required")
+	}
+	if req.GetGroupId() == "" && req.GetUserEmail() == "" {
+		return nil, status.Error(codes.InvalidArgument, "group_id or user_email is required")
+	}
+	if s.SharingClient == nil {
+		return nil, status.Error(codes.Unavailable, "sharing service not configured")
+	}
+
+	// Verify ownership
+	objID, err := primitive.ObjectIDFromHex(req.GetFileId())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid file_id")
+	}
+	ownerObjID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid user id")
+	}
+
+	var meta db.FileMeta
+	err = s.FileMeta.FindOne(ctx, bson.M{"_id": objID, "owner": ownerObjID}).Decode(&meta)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, status.Error(codes.PermissionDenied, "file not found or not owned by you")
+		}
+		log.Printf("share: DB lookup failed: %v", err)
+		return nil, status.Error(codes.Internal, "metadata lookup failed")
+	}
+
+	// Resolve target — user_email takes precedence over group_id
+	var targetKind, targetID, successMsg string
+	if req.GetUserEmail() != "" {
+		email := strings.ToLower(strings.TrimSpace(req.GetUserEmail()))
+		lookup, err := s.UserClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: email})
+		if err != nil || !lookup.GetFound() || lookup.GetId() == "" {
+			return nil, status.Error(codes.NotFound, "user with that email not found")
+		}
+		if lookup.GetId() == userID {
+			return nil, status.Error(codes.InvalidArgument, "you cannot share a file with yourself")
+		}
+		targetKind = "user"
+		targetID = lookup.GetId()
+		successMsg = "file shared with user"
+	} else {
+		targetKind = "group"
+		targetID = req.GetGroupId()
+		successMsg = "file shared with group"
+	}
+
+	// Create the share edge in Neo4j
+	_, err = s.SharingClient.ShareResource(ctx, &sharingpb.ShareResourceRequest{
+		OwnerId:      userID,
+		ResourceId:   req.GetFileId(),
+		ResourceKind: "file",
+		TargetKind:   targetKind,
+		TargetId:     targetID,
+		ResourceName: meta.Name,
+	})
+	if err != nil {
+		log.Printf("share: Sharing.ShareResource failed: %v", err)
+		return nil, status.Errorf(codes.Internal, "failed to create share: %v", err)
+	}
+
+	// Rebuild ES document with updated accessible_by list
+	accessorsResp, err := s.SharingClient.ListResourceAccessors(ctx, &sharingpb.ListResourceAccessorsRequest{
+		ResourceId: req.GetFileId(),
+	})
+	if err != nil {
+		log.Printf("WARN: share: failed to fetch resource accessors: %v", err)
+		// Fallback — at minimum, ensure owner + new target are in the list
+		if targetKind == "user" {
+			accessorsResp = &sharingpb.ListResourceAccessorsResponse{
+				UserIds: []string{userID, targetID},
+			}
+		} else {
+			accessorsResp = &sharingpb.ListResourceAccessorsResponse{
+				UserIds:  []string{userID},
+				GroupIds: []string{targetID},
+			}
+		}
+	}
+
+	principals := append([]string{}, accessorsResp.GetUserIds()...)
+	principals = append(principals, accessorsResp.GetGroupIds()...)
+
+	if s.SearchClient != nil {
+		doc := search.FromFileMeta(&meta)
+		doc.AccessibleBy = principals
+		if err := s.SearchClient.IndexDocument(ctx, doc); err != nil {
+			log.Printf("WARN: share: failed to reindex file %s: %v", meta.ID.Hex(), err)
+		}
+	}
+
+	return &pb.ShareFileResponse{Message: successMsg}, nil
+}
+
+func (s *StorageServer) ListSharedWithMe(ctx context.Context, req *pb.ListSharedWithMeRequest) (*pb.ListSharedWithMeResponse, error) {
+	if req.GetToken() == "" {
+		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
+	}
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
+	}
+	if s.SharingClient == nil {
+		return nil, status.Error(codes.Unavailable, "sharing service not configured")
+	}
+
+	// 1. Get all resources accessible to this user via groups
+	resp, err := s.SharingClient.ListAccessibleResources(ctx, &sharingpb.ListAccessibleResourcesRequest{
+		UserId: userID,
+	})
+	if err != nil {
+		log.Printf("shared: Sharing.ListAccessibleResources failed: %v", err)
+		return nil, status.Error(codes.Internal, "failed to list shared resources")
+	}
+	accessible := resp.GetResources()
+	if len(accessible) == 0 {
+		return &pb.ListSharedWithMeResponse{Files: []*pb.SharedFileInfo{}}, nil
+	}
+
+	// 2. Collect resource IDs and fetch full metadata from MongoDB
+	ids := make([]primitive.ObjectID, 0, len(accessible))
+	for _, r := range accessible {
+		if oid, err := primitive.ObjectIDFromHex(r.GetId()); err == nil {
+			ids = append(ids, oid)
+		}
+	}
+
+	var metas []db.FileMeta
+	if cursor, err := s.FileMeta.Find(ctx, bson.M{"_id": bson.M{"$in": ids}}); err == nil {
+		if err := cursor.All(ctx, &metas); err != nil {
+			log.Printf("shared: file decode failed: %v", err)
+		}
+		cursor.Close(ctx)
+	} else {
+		log.Printf("shared: file find failed: %v", err)
+	}
+
+	var folderMetas []db.FolderMeta
+	if cursor, err := s.FolderMeta.Find(ctx, bson.M{"_id": bson.M{"$in": ids}}); err == nil {
+		if err := cursor.All(ctx, &folderMetas); err != nil {
+			log.Printf("shared: folder decode failed: %v", err)
+		}
+		cursor.Close(ctx)
+	} else {
+		log.Printf("shared: folder find failed: %v", err)
+	}
+
+	// 3. Resolve owner names (cache per owner to avoid N+1)
+	ownerNameCache := map[string]string{}
+	resolveOwnerName := func(ownerID string) string {
+		if name, ok := ownerNameCache[ownerID]; ok {
+			return name
+		}
+		lookup, err := s.UserClient.GetUserByID(ctx, &userpb.GetUserByIDRequest{UserId: ownerID})
+		if err != nil || !lookup.GetFound() {
+			ownerNameCache[ownerID] = ""
+			return ""
+		}
+		name := strings.TrimSpace(lookup.GetFirstName() + " " + lookup.GetLastName())
+		if name == "" {
+			name = lookup.GetEmail()
+		}
+		ownerNameCache[ownerID] = name
+		return name
+	}
+
+	// 4. Build unified list, sort by path length, filter to top-level only.
+	// Items nested inside an already-shared folder are hidden from the top-level
+	// list — the user browses into the folder to see them (ListFiles with shared path).
+	type sharedItem struct {
+		ID      string
+		Name    string
+		Kind    string
+		Path    string
+		OwnerID string
+		Created time.Time
+		Size    int64
+	}
+
+	all := make([]sharedItem, 0, len(metas)+len(folderMetas))
+	for _, m := range metas {
+		ownerID := m.Owner.Hex()
+		all = append(all, sharedItem{
+			ID: m.ID.Hex(), Name: m.Name, Kind: "file",
+			Path: m.Path, OwnerID: ownerID,
+			Created: time.Unix(int64(m.Time.T), 0),
+			Size:    int64(m.Size) * 1024 * 1024,
+		})
+	}
+	for _, m := range folderMetas {
+		ownerID := m.Owner.Hex()
+		all = append(all, sharedItem{
+			ID: m.ID.Hex(), Name: path.Base(strings.TrimSuffix(m.Path, "/")),
+			Kind: "folder", Path: m.Path, OwnerID: ownerID,
+			Created: m.Created.Time(), Size: 0,
+		})
+	}
+
+	sort.Slice(all, func(i, j int) bool {
+		if len(all[i].Path) == len(all[j].Path) {
+			return all[i].Kind == "folder" // folders before files for same path length
+		}
+		return len(all[i].Path) < len(all[j].Path)
+	})
+
+	// Filter: keep only items not nested inside another shared folder
+	roots := make([]sharedItem, 0)
+	for _, item := range all {
+		nested := false
+		for _, other := range roots {
+			if other.Kind == "folder" {
+				prefix := strings.TrimSuffix(other.Path, "/") + "/"
+				if strings.HasPrefix(item.Path, prefix) && item.Path != other.Path {
+					nested = true
+					break
+				}
+			}
+		}
+		if !nested {
+			roots = append(roots, item)
+		}
+	}
+
+	out := make([]*pb.SharedFileInfo, 0, len(roots))
+	for _, item := range roots {
+		out = append(out, &pb.SharedFileInfo{
+			Id:          item.ID,
+			Name:        item.Name,
+			IsDirectory: item.Kind == "folder",
+			Size:        item.Size,
+			Path:        item.Path,
+			OwnerId:     item.OwnerID,
+			OwnerName:   resolveOwnerName(item.OwnerID),
+			CreatedAt:   timestamppb.New(item.Created),
+		})
+	}
+	return &pb.ListSharedWithMeResponse{Files: out}, nil
+}
+
+func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequest) (*pb.ShareFolderResponse, error) {
+	if req.GetToken() == "" {
+		return nil, status.Error(codes.InvalidArgument, "token cannot be empty")
+	}
+	userID, err := s.validateTokenWithFallback(ctx, req.GetToken())
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid or expired token")
+	}
+	if req.GetFolderId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "folder_id is required")
+	}
+	if req.GetGroupId() == "" && req.GetUserEmail() == "" {
+		return nil, status.Error(codes.InvalidArgument, "group_id or user_email is required")
+	}
+	if s.SharingClient == nil {
+		return nil, status.Error(codes.Unavailable, "sharing service not configured")
+	}
+
+	// Verify ownership
+	folderObjID, err := primitive.ObjectIDFromHex(req.GetFolderId())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid folder_id")
+	}
+	ownerObjID, err := primitive.ObjectIDFromHex(userID)
+	if err != nil {
+		return nil, status.Error(codes.Unauthenticated, "invalid user id")
+	}
+
+	var folderMeta db.FolderMeta
+	err = s.FolderMeta.FindOne(ctx, bson.M{"_id": folderObjID, "owner": ownerObjID}).Decode(&folderMeta)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, status.Error(codes.PermissionDenied, "folder not found or not owned by you")
+		}
+		log.Printf("share-folder: DB lookup failed: %v", err)
+		return nil, status.Error(codes.Internal, "metadata lookup failed")
+	}
+
+	folderPath := folderMeta.Path
+
+	// Resolve target — user_email takes precedence over group_id
+	var targetKind, targetID, successMsg string
+	if req.GetUserEmail() != "" {
+		email := strings.ToLower(strings.TrimSpace(req.GetUserEmail()))
+		lookup, err := s.UserClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: email})
+		if err != nil || !lookup.GetFound() || lookup.GetId() == "" {
+			return nil, status.Error(codes.NotFound, "user with that email not found")
+		}
+		if lookup.GetId() == userID {
+			return nil, status.Error(codes.InvalidArgument, "you cannot share a folder with yourself")
+		}
+		targetKind = "user"
+		targetID = lookup.GetId()
+		successMsg = "folder shared with user"
+	} else {
+		targetKind = "group"
+		targetID = req.GetGroupId()
+		successMsg = "folder shared with group"
+	}
+
+	// Helper to share one resource and refresh its ES accessible_by
+	shareAndIndex := func(resourceID, resourceKind, resourceName string) {
+		_, err := s.SharingClient.ShareResource(ctx, &sharingpb.ShareResourceRequest{
+			OwnerId:      userID,
+			ResourceId:   resourceID,
+			ResourceKind: resourceKind,
+			TargetKind:   targetKind,
+			TargetId:     targetID,
+			ResourceName: resourceName,
+		})
+		if err != nil {
+			log.Printf("share-folder: ShareResource failed for %s %s: %v", resourceKind, resourceID, err)
+			return
+		}
+		if s.SearchClient == nil {
+			return
+		}
+		accessorsResp, err := s.SharingClient.ListResourceAccessors(ctx, &sharingpb.ListResourceAccessorsRequest{
+			ResourceId: resourceID,
+		})
+		if err != nil {
+			log.Printf("WARN: share-folder: ListResourceAccessors failed for %s: %v", resourceID, err)
+			return
+		}
+		principals := append([]string{}, accessorsResp.GetUserIds()...)
+		principals = append(principals, accessorsResp.GetGroupIds()...)
+
+		var doc search.FileDocument
+		if resourceKind == "folder" {
+			var fm db.FolderMeta
+			if err := s.FolderMeta.FindOne(ctx, bson.M{"_id": mustObjectID(resourceID)}).Decode(&fm); err == nil {
+				doc = search.FromFolderMeta(&fm)
+			}
+		} else {
+			var fm db.FileMeta
+			if err := s.FileMeta.FindOne(ctx, bson.M{"_id": mustObjectID(resourceID)}).Decode(&fm); err == nil {
+				doc = search.FromFileMeta(&fm)
+			}
+		}
+		if doc.ID == "" {
+			return
+		}
+		doc.AccessibleBy = principals
+		if err := s.SearchClient.IndexDocument(ctx, doc); err != nil {
+			log.Printf("WARN: share-folder: failed to reindex %s %s: %v", resourceKind, resourceID, err)
+		}
+	}
+
+	// 1. Share the folder itself
+	shareAndIndex(req.GetFolderId(), "folder", path.Base(strings.TrimSuffix(folderPath, "/")))
+
+	// 2. Share all descendant files
+	escaped := regexp.QuoteMeta(folderPath)
+	prefixRegex := bson.M{"$regex": "^" + escaped}
+
+	if fileCursor, err := s.FileMeta.Find(ctx, bson.M{"path": prefixRegex}); err == nil {
+		for fileCursor.Next(ctx) {
+			var f db.FileMeta
+			if fileCursor.Decode(&f) == nil {
+				shareAndIndex(f.ID.Hex(), "file", f.Name)
+			}
+		}
+		fileCursor.Close(ctx)
+	} else {
+		log.Printf("share-folder: file find failed: %v", err)
+	}
+
+	// 3. Share all descendant subfolders
+	if folderCursor, err := s.FolderMeta.Find(ctx, bson.M{"name": prefixRegex}); err == nil {
+		for folderCursor.Next(ctx) {
+			var f db.FolderMeta
+			if folderCursor.Decode(&f) == nil {
+				if f.ID == folderObjID {
+					continue
+				}
+				shareAndIndex(f.ID.Hex(), "folder", path.Base(strings.TrimSuffix(f.Path, "/")))
+			}
+		}
+		folderCursor.Close(ctx)
+	} else {
+		log.Printf("share-folder: folder find failed: %v", err)
+	}
+
+	return &pb.ShareFolderResponse{Message: successMsg}, nil
+}
+
+// mustObjectID returns the ObjectID or an empty one — used only for Mongo lookups in the share loop
+func mustObjectID(hex string) primitive.ObjectID {
+	oid, _ := primitive.ObjectIDFromHex(hex)
+	return oid
 }

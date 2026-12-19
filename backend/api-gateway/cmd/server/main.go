@@ -236,7 +236,6 @@ func main() {
 
 	gwmux := runtime.NewServeMux(
 		runtime.WithIncomingHeaderMatcher(func(key string) (string, bool) {
-			log.Printf("Key %v", key)
 			if strings.EqualFold(key, "authorization") {
 				return "authorization", true
 			}

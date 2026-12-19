@@ -353,6 +353,69 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		indexedDoc = search.FromFileMeta(&newMeta)
 	}
 
+	// Auto-cascade: if the file was uploaded into a shared folder, share the files too
+	if s.SharingClient != nil && indexedDoc.ID != "" {
+		parentPath := path.Dir(objectKey) + "/"
+		if parentPath != "/" && parentPath != "./" {
+			var parentMeta db.FolderMeta
+			if err := s.FolderMeta.FindOne(stream.Context(), bson.M{"name": parentPath}).Decode(&parentMeta); err == nil {
+				if accessors, err := s.SharingClient.ListResourceAccessors(stream.Context(), &sharingpb.ListResourceAccessorsRequest{
+					ResourceId: parentMeta.ID.Hex(),
+				}); err == nil {
+					ownerHex := metaUserId.Hex()
+					cascaded := false
+
+					// Copy every group that has access to the parent folder
+					for _, gid := range accessors.GetGroupIds() {
+						if _, err := s.SharingClient.ShareResource(stream.Context(), &sharingpb.ShareResourceRequest{
+							OwnerId:      ownerHex,
+							ResourceId:   indexedDoc.ID,
+							ResourceKind: "file",
+							TargetKind:   "group",
+							TargetId:     gid,
+							ResourceName: meta.GetName(),
+						}); err == nil {
+							cascaded = true
+						}
+					}
+					// Copy every user that has direct access to the parent folder
+					for _, uid := range accessors.GetUserIds() {
+						if uid == "" || uid == ownerHex {
+							continue
+						}
+						if _, err := s.SharingClient.ShareResource(stream.Context(), &sharingpb.ShareResourceRequest{
+							OwnerId:      ownerHex,
+							ResourceId:   indexedDoc.ID,
+							ResourceKind: "file",
+							TargetKind:   "user",
+							TargetId:     uid,
+							ResourceName: meta.GetName(),
+						}); err == nil {
+							cascaded = true
+						}
+					}
+
+					// Keep Search consistent — the ES doc's accessible_by needs the parent's accessors too so `terms accessible_by` matches
+					if cascaded {
+						principals := append([]string{}, accessors.GetUserIds()...)
+						principals = append(principals, accessors.GetGroupIds()...)
+						hasOwner := false
+						for _, p := range principals {
+							if p == ownerHex {
+								hasOwner = true
+								break
+							}
+						}
+						if !hasOwner {
+							principals = append(principals, ownerHex)
+						}
+						indexedDoc.AccessibleBy = principals
+					}
+				}
+			}
+		}
+	}
+
 	if s.SearchClient != nil && indexedDoc.ID != "" {
 		if err := s.SearchClient.IndexDocument(stream.Context(), indexedDoc); err != nil {
 			log.Printf("WARN: failed to index file %s: %v", indexedDoc.ID, err)

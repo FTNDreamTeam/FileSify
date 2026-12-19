@@ -42,7 +42,6 @@ OPTIONAL MATCH (m:User {id: $memberID})-[r:MEMBER_OF]->(g)
 FOREACH (_ IN CASE WHEN o IS NOT NULL AND r IS NOT NULL THEN [1] ELSE [] END | DELETE r)
 RETURN o AS isOwner, r AS memberRel`
 
-const shareResourceQuery = `
 const listGroupMembersQuery = `
 MATCH (u:User)-[:MEMBER_OF]->(g:Group {id: $groupID})
 RETURN u.id AS user_id`

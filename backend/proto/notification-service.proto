@@ -8,10 +8,25 @@ option go_package = "gen/notification-service-gen";
 
 service NotificationService {
   rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc CreateNotification(CreateNotificationRequest) returns (CreateNotificationResponse);
 }
 
 message ListNotificationsRequest {
   string token = 1;
+}
+
+message CreateNotificationRequest {
+  string user_id = 1;
+  string type = 2;
+  string title = 3;
+  string body = 4;
+  string actor_user_id = 5;
+  string resource_id = 6;
+  string resource_type = 7;
+}
+
+message CreateNotificationResponse {
+  string id = 1;
 }
 
 message Notification {

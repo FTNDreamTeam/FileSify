@@ -420,8 +420,6 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 						indexedDoc.AccessibleBy = principals
 					}
 
-					// NEW: notify all users with access to the parent folder that
-					// a brand-new file was added (only for new files, not version updates)
 					if isNewFile && cascaded && s.NotificationClient != nil {
 						folderName := path.Base(strings.TrimSuffix(parentMeta.Path, "/"))
 						go s.sendNewFileInSharedFolderNotification(
@@ -435,6 +433,16 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 					}
 				}
 			}
+		}
+	}
+
+	// Version update
+	if !isNewFile && s.NotificationClient != nil && s.SharingClient != nil && indexedDoc.ID != "" {
+		ownerHex := metaUserId.Hex()
+		if accessors, err := s.SharingClient.ListResourceAccessors(stream.Context(), &sharingpb.ListResourceAccessorsRequest{
+			ResourceId: indexedDoc.ID,
+		}); err == nil {
+			go s.sendNewVersionNotification(indexedDoc.ID, meta.GetName(), objectKey, ownerHex, accessors)
 		}
 	}
 
@@ -1734,4 +1742,81 @@ func (s *StorageServer) sendNewFileInSharedFolderNotification(
 	}
 
 	log.Printf("notif: sent new_file notification to %d recipients (folder=%s file=%s)", len(recipients), folderName, fileName)
+}
+
+// sendNewVersionNotification notifies everyone who has access to a file that
+// a new version of it was uploaded
+func (s *StorageServer) sendNewVersionNotification(
+	fileID, fileName, filePath, ownerID string,
+	accessors *sharingpb.ListResourceAccessorsResponse,
+) {
+	if s.NotificationClient == nil || accessors == nil {
+		return
+	}
+
+	notifCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Resolve owner display
+	ownerDisplay := ownerID
+	if lookup, err := s.UserClient.GetUserByID(notifCtx, &userpb.GetUserByIDRequest{UserId: ownerID}); err == nil && lookup.GetFound() {
+		first := lookup.GetFirstName()
+		last := lookup.GetLastName()
+		email := lookup.GetEmail()
+		name := strings.TrimSpace(first + " " + last)
+		switch {
+		case name != "" && email != "":
+			ownerDisplay = fmt.Sprintf("%s (%s)", name, email)
+		case name != "":
+			ownerDisplay = name
+		case email != "":
+			ownerDisplay = email
+		}
+	}
+
+	// Build recipients
+	seen := map[string]bool{ownerID: true}
+	var recipients []string
+
+	for _, uid := range accessors.GetUserIds() {
+		if uid != "" && !seen[uid] {
+			seen[uid] = true
+			recipients = append(recipients, uid)
+		}
+	}
+	for _, gid := range accessors.GetGroupIds() {
+		if members, err := s.SharingClient.ListGroupMembers(notifCtx, &sharingpb.ListGroupMembersRequest{GroupId: gid}); err == nil {
+			for _, uid := range members.GetUserIds() {
+				if uid != "" && !seen[uid] {
+					seen[uid] = true
+					recipients = append(recipients, uid)
+				}
+			}
+		}
+	}
+
+	if len(recipients) == 0 {
+		return
+	}
+
+	// Notification content
+	title := "File updated"
+	body := fmt.Sprintf(`%s uploaded a new version of "%s".`, ownerDisplay, fileName)
+
+	// Send to each recipient
+	for _, uid := range recipients {
+		if _, err := s.NotificationClient.CreateNotification(notifCtx, &notificationpb.CreateNotificationRequest{
+			UserId:       uid,
+			Type:         "new_version",
+			Title:        title,
+			Body:         body,
+			ActorUserId:  ownerID,
+			ResourceId:   filePath,
+			ResourceType: "file",
+		}); err != nil {
+			log.Printf("notif: failed new_version notif user=%s: %v", uid, err)
+		}
+	}
+
+	log.Printf("notif: sent new_version notification to %d recipients (file=%s)", len(recipients), fileName)
 }

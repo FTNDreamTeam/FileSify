@@ -324,6 +324,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 	}
 
 	var indexedDoc search.FileDocument
+	var isNewFile bool
 	if existingFile.Size >= 1 {
 		_, err = s.FileMeta.UpdateByID(stream.Context(), existingFile.ID,
 			bson.M{
@@ -338,6 +339,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		}
 		existingFile.Size = existingFile.Size + megaBytes
 		indexedDoc = search.FromFileMeta(&existingFile)
+		isNewFile = false
 	} else {
 		newMeta := db.FileMeta{
 			Name:  meta.GetName(),
@@ -356,6 +358,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 			}
 		}
 		indexedDoc = search.FromFileMeta(&newMeta)
+		isNewFile = true
 	}
 
 	// Auto-cascade: if the file was uploaded into a shared folder, share the files too
@@ -415,6 +418,20 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 							principals = append(principals, ownerHex)
 						}
 						indexedDoc.AccessibleBy = principals
+					}
+
+					// NEW: notify all users with access to the parent folder that
+					// a brand-new file was added (only for new files, not version updates)
+					if isNewFile && cascaded && s.NotificationClient != nil {
+						folderName := path.Base(strings.TrimSuffix(parentMeta.Path, "/"))
+						go s.sendNewFileInSharedFolderNotification(
+							indexedDoc.ID,
+							meta.GetName(),
+							objectKey,
+							ownerHex,
+							folderName,
+							accessors,
+						)
 					}
 				}
 			}
@@ -1576,7 +1593,7 @@ func (s *StorageServer) sendShareNotification(resourceID, resourceKind, resource
 	notifCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	// Resolve owner display info → "FirstName LastName (email)"
+	// Resolve owner display info
 	ownerDisplay := ownerID
 	if lookup, err := s.UserClient.GetUserByID(notifCtx, &userpb.GetUserByIDRequest{UserId: ownerID}); err == nil && lookup.GetFound() {
 		first := lookup.GetFirstName()
@@ -1640,4 +1657,81 @@ func (s *StorageServer) sendShareNotification(resourceID, resourceKind, resource
 	}
 
 	log.Printf("notif: sent %s share notification to %d recipients", resourceKind, len(recipients))
+}
+
+// sendNewFileInSharedFolderNotification notifies all users who have access to
+// a shared folder that a new file was added to it
+func (s *StorageServer) sendNewFileInSharedFolderNotification(
+	fileID, fileName, filePath, ownerID, folderName string,
+	accessors *sharingpb.ListResourceAccessorsResponse,
+) {
+	if s.NotificationClient == nil || accessors == nil {
+		return
+	}
+
+	notifCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Resolve owner display
+	ownerDisplay := ownerID
+	if lookup, err := s.UserClient.GetUserByID(notifCtx, &userpb.GetUserByIDRequest{UserId: ownerID}); err == nil && lookup.GetFound() {
+		first := lookup.GetFirstName()
+		last := lookup.GetLastName()
+		email := lookup.GetEmail()
+		name := strings.TrimSpace(first + " " + last)
+		switch {
+		case name != "" && email != "":
+			ownerDisplay = fmt.Sprintf("%s (%s)", name, email)
+		case name != "":
+			ownerDisplay = name
+		case email != "":
+			ownerDisplay = email
+		}
+	}
+
+	// Build recipients
+	seen := map[string]bool{ownerID: true}
+	var recipients []string
+
+	for _, uid := range accessors.GetUserIds() {
+		if uid != "" && !seen[uid] {
+			seen[uid] = true
+			recipients = append(recipients, uid)
+		}
+	}
+	for _, gid := range accessors.GetGroupIds() {
+		if members, err := s.SharingClient.ListGroupMembers(notifCtx, &sharingpb.ListGroupMembersRequest{GroupId: gid}); err == nil {
+			for _, uid := range members.GetUserIds() {
+				if uid != "" && !seen[uid] {
+					seen[uid] = true
+					recipients = append(recipients, uid)
+				}
+			}
+		}
+	}
+
+	if len(recipients) == 0 {
+		return // no one else has access to the parent folder
+	}
+
+	// Build notification content
+	title := "New file in shared folder"
+	body := fmt.Sprintf(`%s added "%s" to the shared folder "%s".`, ownerDisplay, fileName, folderName)
+
+	// Send to each recipient
+	for _, uid := range recipients {
+		if _, err := s.NotificationClient.CreateNotification(notifCtx, &notificationpb.CreateNotificationRequest{
+			UserId:       uid,
+			Type:         "new_file",
+			Title:        title,
+			Body:         body,
+			ActorUserId:  ownerID,
+			ResourceId:   filePath,
+			ResourceType: "file",
+		}); err != nil {
+			log.Printf("notif: failed new_file notif user=%s: %v", uid, err)
+		}
+	}
+
+	log.Printf("notif: sent new_file notification to %d recipients (folder=%s file=%s)", len(recipients), folderName, fileName)
 }

@@ -59,3 +59,39 @@ func (r *NotificationRepo) List(ctx context.Context, userID string) ([]*notifica
 
 	return notifications, nil
 }
+
+// Insert writes a single notification row for one user
+func (r *NotificationRepo) Insert(ctx context.Context, userID string, n *notificationpb.Notification) error {
+	query := `INSERT INTO notifications 
+		(user_id, created_at, notification_id, actor_user_id, body, channel, is_read, resource_id, resource_type, title, type)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+	var createdAt time.Time
+	if n.GetCreatedAt() != nil {
+		createdAt = n.GetCreatedAt().AsTime()
+	} else {
+		createdAt = time.Now()
+	}
+
+	var notifUUID gocql.UUID
+	if parsed, err := gocql.ParseUUID(n.GetId()); err == nil {
+		notifUUID = parsed
+	} else {
+		notifUUID = gocql.TimeUUID()
+	}
+
+	return r.session.Query(
+		query,
+		userID,
+		createdAt,
+		notifUUID,
+		n.GetActorUserId(),
+		n.GetBody(),
+		n.GetChannel(),
+		n.GetIsRead(),
+		n.GetResourceId(),
+		n.GetResourceType(),
+		n.GetTitle(),
+		n.GetType(),
+	).WithContext(ctx).Exec()
+}

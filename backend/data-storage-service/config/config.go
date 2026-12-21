@@ -15,6 +15,7 @@ type Config struct {
 	SILO_ENDPOINT        string
 	USER_SERVICE_PORT    string
 	SHARING_PORT         string
+	NOTIFICATION_PORT    string
 	ES_ADDRESS           string
 	METADATA_URI         string
 	META_DB              string
@@ -46,6 +47,7 @@ func LoadConfigs() Config {
 		SILO_ENDPOINT:        os.Getenv("SILO_ENDPOINT"),
 		USER_SERVICE_PORT:    os.Getenv("USER_SERVICE_PORT"),
 		SHARING_PORT:         os.Getenv("SHARING_PORT"),
+		NOTIFICATION_PORT:    os.Getenv("NOTIFICATION_PORT"),
 		ES_ADDRESS:           os.Getenv("ES_ADDRESS"),
 		METADATA_URI:         os.Getenv("METADATA_URI"),
 		META_DB:              os.Getenv("META_DB"),

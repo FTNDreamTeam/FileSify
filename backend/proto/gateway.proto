@@ -172,4 +172,20 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc ComposedFileMetadata(ComposedFileMetadataRequest) returns (ComposedFileMetadataResponse) {
+    option (google.api.http) = {
+      post: "/api/storage/file/metadata/composed"
+      body: "*"
+    };
+  }
+}
+
+message ComposedFileMetadataRequest {
+  string path = 1;
+}
+
+message ComposedFileMetadataResponse {
+  storage.v1.FileMetaData metadata = 1;
+  sharing.ListResourceAccessorsResponse accessors = 2;
 }

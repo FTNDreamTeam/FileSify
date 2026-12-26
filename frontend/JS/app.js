@@ -3059,6 +3059,14 @@
             return new Date(ts * 1000).toLocaleDateString();
         }
 
+        function currentUserEmail() {
+            try {
+                return JSON.parse(localStorage.getItem('user') || '{}').email || '';
+            } catch {
+                return '';
+            }
+        }
+
         async function loadGroups() {
             const token = localStorage.getItem('token');
             if (!token) { window.location.replace('login.html'); return; }
@@ -3099,15 +3107,25 @@
                     return;
                 }
 
+                const viewerEmail = currentUserEmail();
+
                 groups.forEach(g => {
                     const memberCount = (g.members || []).length;
+
+                    let ownerLabel = '';
+                    if (g.ownerId) {
+                        ownerLabel = (g.ownerId === viewerEmail)
+                            ? 'Owner: you'
+                            : 'Owner: ' + escapeHtml(g.ownerId);
+                    }
+
                     const tr = document.createElement('tr');
                     tr.style.cursor = 'pointer';
                     tr.innerHTML = `
                         <td>
                             <div class="file-name">
                                 <span class="icon folder"><i class="bi bi-people-fill"></i></span>
-                                <div>${escapeHtml(g.name)}</div>
+                                <div>${escapeHtml(g.name)}${ownerLabel ? `<small>${ownerLabel}</small>` : ''}</div>
                             </div>
                         </td>
                         <td class="d-none d-md-table-cell text-soft">${memberCount} member${memberCount === 1 ? '' : 's'}</td>
@@ -3128,6 +3146,7 @@
         }
 
         window.addEventListener('groups-changed', loadGroups);
+
         loadGroups();
     })();
 

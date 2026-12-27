@@ -182,6 +182,7 @@ services:
       - ./notification-service/.env
     networks:
       - user-network
+      - storage-network
     depends_on:
       cassandra:
         condition: service_healthy

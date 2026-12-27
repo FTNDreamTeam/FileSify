@@ -6,7 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	sharingpb "gen/sharing-service-gen"
+	notificationpb "gen/notification-service-gen"
 	"io"
 	"log"
 	"math"
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	pb "gen/data-storage-service-gen"
+	sharingpb "gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency"
@@ -39,15 +40,16 @@ import (
 
 type StorageServer struct {
 	pb.UnimplementedStorageServiceServer
-	Store         storage.ObjectStore
-	UserClient    userpb.UserServiceClient
-	SharingClient sharingpb.SharingServiceClient
-	FileMeta      *mongo.Collection
-	FolderMeta    *mongo.Collection
-	SearchClient  *search.Client
-	tokenCache    *cache.Cache
-	quotaCache    *cache.QuotaCache
-	idemStore     *idempotency.Store
+	Store              storage.ObjectStore
+	UserClient         userpb.UserServiceClient
+	SharingClient      sharingpb.SharingServiceClient
+	NotificationClient notificationpb.NotificationServiceClient
+	FileMeta           *mongo.Collection
+	FolderMeta         *mongo.Collection
+	SearchClient       *search.Client
+	tokenCache         *cache.Cache
+	quotaCache         *cache.QuotaCache
+	idemStore          *idempotency.Store
 }
 
 func NewStorageServer(store storage.ObjectStore,
@@ -55,17 +57,19 @@ func NewStorageServer(store storage.ObjectStore,
 	fileMeta *mongo.Collection,
 	folderMeta *mongo.Collection,
 	searchClient *search.Client,
-	sharingClient sharingpb.SharingServiceClient) *StorageServer {
+	sharingClient sharingpb.SharingServiceClient,
+	notificationClient notificationpb.NotificationServiceClient) *StorageServer {
 	return &StorageServer{
-		Store:         store,
-		UserClient:    userClient,
-		SharingClient: sharingClient,
-		FileMeta:      fileMeta,
-		FolderMeta:    folderMeta,
-		SearchClient:  searchClient,
-		tokenCache:    cache.New(60 * time.Second),
-		quotaCache:    cache.NewQuotaCache(60 * time.Second),
-		idemStore:     idempotency.New(time.Hour),
+		Store:              store,
+		UserClient:         userClient,
+		SharingClient:      sharingClient,
+		NotificationClient: notificationClient,
+		FileMeta:           fileMeta,
+		FolderMeta:         folderMeta,
+		SearchClient:       searchClient,
+		tokenCache:         cache.New(60 * time.Second),
+		quotaCache:         cache.NewQuotaCache(60 * time.Second),
+		idemStore:          idempotency.New(time.Hour),
 	}
 }
 
@@ -319,6 +323,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 	}
 
 	var indexedDoc search.FileDocument
+	var isNewFile bool
 	if existingFile.Size >= 1 {
 		_, err = s.FileMeta.UpdateByID(stream.Context(), existingFile.ID,
 			bson.M{
@@ -333,6 +338,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 		}
 		existingFile.Size = existingFile.Size + megaBytes
 		indexedDoc = search.FromFileMeta(&existingFile)
+		isNewFile = false
 	} else {
 		newMeta := db.FileMeta{
 			Name:  meta.GetName(),
@@ -351,6 +357,7 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 			}
 		}
 		indexedDoc = search.FromFileMeta(&newMeta)
+		isNewFile = true
 	}
 
 	// Auto-cascade: if the file was uploaded into a shared folder, share the files too
@@ -411,8 +418,29 @@ func (s *StorageServer) UploadFile(stream pb.StorageService_UploadFileServer) er
 						}
 						indexedDoc.AccessibleBy = principals
 					}
+
+					if isNewFile && cascaded && s.NotificationClient != nil {
+						folderName := path.Base(strings.TrimSuffix(parentMeta.Path, "/"))
+						go s.sendNewFileInSharedFolderNotification(
+							indexedDoc.ID,
+							meta.GetName(),
+							ownerHex,
+							folderName,
+							accessors,
+						)
+					}
 				}
 			}
+		}
+	}
+
+	// Version update
+	if !isNewFile && s.NotificationClient != nil && s.SharingClient != nil && indexedDoc.ID != "" {
+		ownerHex := metaUserId.Hex()
+		if accessors, err := s.SharingClient.ListResourceAccessors(stream.Context(), &sharingpb.ListResourceAccessorsRequest{
+			ResourceId: indexedDoc.ID,
+		}); err == nil {
+			go s.sendNewVersionNotification(indexedDoc.ID, meta.GetName(), ownerHex, accessors)
 		}
 	}
 
@@ -1256,6 +1284,8 @@ func (s *StorageServer) ShareFile(ctx context.Context, req *pb.ShareFileRequest)
 		}
 	}
 
+	// Fire notification async — every recipient gets "File shared with you"
+	go s.sendShareNotification(meta.Path, "file", meta.Name, userID, targetKind, targetID)
 	return &pb.ShareFileResponse{Message: successMsg}, nil
 }
 
@@ -1547,6 +1577,9 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 		log.Printf("share-folder: folder find failed: %v", err)
 	}
 
+	// Fire notification async — every recipient gets "Folder shared with you"
+	folderName := path.Base(strings.TrimSuffix(folderPath, "/"))
+	go s.sendShareNotification(folderMeta.Path, "folder", folderName, userID, targetKind, targetID)
 	return &pb.ShareFolderResponse{Message: successMsg}, nil
 }
 
@@ -1554,4 +1587,171 @@ func (s *StorageServer) ShareFolder(ctx context.Context, req *pb.ShareFolderRequ
 func mustObjectID(hex string) primitive.ObjectID {
 	oid, _ := primitive.ObjectIDFromHex(hex)
 	return oid
+}
+
+// / sendShareNotification triggers a "shared with you" notification for every
+// recipient of the share. Recipients are resolved here (group → members via
+// Sharing service). Content building (title/body/type, actor display name)
+// is done by the notification service.
+func (s *StorageServer) sendShareNotification(resourceID, resourceKind, resourceName, ownerID, targetKind, targetID string) {
+	if s.NotificationClient == nil {
+		return
+	}
+
+	notifCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Resolve recipients
+	var recipients []string
+	switch targetKind {
+	case "user":
+		recipients = []string{targetID}
+	case "group":
+		if membersResp, err := s.SharingClient.ListGroupMembers(notifCtx, &sharingpb.ListGroupMembersRequest{GroupId: targetID}); err == nil {
+			recipients = membersResp.GetUserIds()
+		} else {
+			log.Printf("notif: failed to expand group %s: %v", targetID, err)
+			return
+		}
+	}
+
+	// Pick the kind
+	kind := notificationpb.NotificationKind_KIND_SHARE_FILE
+	if resourceKind == "folder" {
+		kind = notificationpb.NotificationKind_KIND_SHARE_FOLDER
+	}
+
+	// One CreateNotification per recipient (skip owner + empties)
+	sent := 0
+	for _, uid := range recipients {
+		if uid == "" || uid == ownerID {
+			continue
+		}
+		if _, err := s.NotificationClient.CreateNotification(notifCtx, &notificationpb.CreateNotificationRequest{
+			Kind:            kind,
+			RecipientUserId: uid,
+			ActorUserId:     ownerID,
+			ResourceId:      resourceID,
+			ResourceName:    resourceName,
+		}); err != nil {
+			log.Printf("notif: failed user=%s: %v", uid, err)
+			continue
+		}
+		sent++
+	}
+
+	log.Printf("notif: sent %s share notification to %d recipients", resourceKind, sent)
+}
+
+// sendNewFileInSharedFolderNotification triggers a "new file in shared folder"
+// notification for all users who have access to the parent folder.
+func (s *StorageServer) sendNewFileInSharedFolderNotification(
+	filePath, fileName, ownerID, folderName string,
+	accessors *sharingpb.ListResourceAccessorsResponse,
+) {
+	if s.NotificationClient == nil || accessors == nil {
+		return
+	}
+
+	notifCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Resolve recipients (direct users + expanded group members), skip owner
+	seen := map[string]bool{ownerID: true}
+	var recipients []string
+
+	for _, uid := range accessors.GetUserIds() {
+		if uid != "" && !seen[uid] {
+			seen[uid] = true
+			recipients = append(recipients, uid)
+		}
+	}
+	for _, gid := range accessors.GetGroupIds() {
+		if members, err := s.SharingClient.ListGroupMembers(notifCtx, &sharingpb.ListGroupMembersRequest{GroupId: gid}); err == nil {
+			for _, uid := range members.GetUserIds() {
+				if uid != "" && !seen[uid] {
+					seen[uid] = true
+					recipients = append(recipients, uid)
+				}
+			}
+		}
+	}
+
+	if len(recipients) == 0 {
+		return
+	}
+
+	sent := 0
+	for _, uid := range recipients {
+		if _, err := s.NotificationClient.CreateNotification(notifCtx, &notificationpb.CreateNotificationRequest{
+			Kind:             notificationpb.NotificationKind_KIND_NEW_FILE_IN_FOLDER,
+			RecipientUserId:  uid,
+			ActorUserId:      ownerID,
+			ResourceId:       filePath,
+			ResourceName:     fileName,
+			ParentFolderName: folderName,
+		}); err != nil {
+			log.Printf("notif: failed new_file notif user=%s: %v", uid, err)
+			continue
+		}
+		sent++
+	}
+
+	log.Printf("notif: sent new_file notification to %d recipients (folder=%s file=%s)", sent, folderName, fileName)
+}
+
+// sendNewVersionNotification triggers a "new version" notification for all
+// users who have access to the file.
+func (s *StorageServer) sendNewVersionNotification(
+	filePath, fileName, ownerID string,
+	accessors *sharingpb.ListResourceAccessorsResponse,
+) {
+	if s.NotificationClient == nil || accessors == nil {
+		return
+	}
+
+	notifCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Resolve recipients, skip owner
+	seen := map[string]bool{ownerID: true}
+	var recipients []string
+
+	for _, uid := range accessors.GetUserIds() {
+		if uid != "" && !seen[uid] {
+			seen[uid] = true
+			recipients = append(recipients, uid)
+		}
+	}
+	for _, gid := range accessors.GetGroupIds() {
+		if members, err := s.SharingClient.ListGroupMembers(notifCtx, &sharingpb.ListGroupMembersRequest{GroupId: gid}); err == nil {
+			for _, uid := range members.GetUserIds() {
+				if uid != "" && !seen[uid] {
+					seen[uid] = true
+					recipients = append(recipients, uid)
+				}
+			}
+		}
+	}
+
+	if len(recipients) == 0 {
+		return
+	}
+
+	sent := 0
+	for _, uid := range recipients {
+		if _, err := s.NotificationClient.CreateNotification(notifCtx, &notificationpb.CreateNotificationRequest{
+			Kind:            notificationpb.NotificationKind_KIND_NEW_VERSION,
+			RecipientUserId: uid,
+			ActorUserId:     ownerID,
+			ResourceId:      filePath,
+			ResourceName:    fileName,
+		}); err != nil {
+			log.Printf("notif: failed new_version notif user=%s: %v", uid, err)
+			continue
+		}
+		sent++
+	}
+
+	log.Printf("notif: sent new_version notification to %d recipients (file=%s)", sent, fileName)
 }

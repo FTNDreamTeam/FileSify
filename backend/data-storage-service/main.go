@@ -7,6 +7,7 @@ import (
 	"time"
 
 	pb "gen/data-storage-service-gen"
+	notificationpb "gen/notification-service-gen"
 	sharingpb "gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 
@@ -88,6 +89,11 @@ func main() {
 	defer sharingConn.Close()
 	sharingClient := sharingpb.NewSharingServiceClient(sharingConn)
 
+	// Secured client connection to notification-service
+	notifConn := dialService("notification-service:" + configs.NOTIFICATION_PORT)
+	defer notifConn.Close()
+	notificationClient := notificationpb.NewNotificationServiceClient(notifConn)
+
 	//Metadata DB
 	mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(configs.METADATA_URI))
 
@@ -139,7 +145,7 @@ func main() {
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))
 
-	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl, esClient, sharingClient)
+	storageServer := server.NewStorageServer(store, userClient, fileMetaColl, folderMetaColl, esClient, sharingClient, notificationClient)
 
 	pb.RegisterStorageServiceServer(grpcServer, storageServer)
 	reflection.Register(grpcServer)

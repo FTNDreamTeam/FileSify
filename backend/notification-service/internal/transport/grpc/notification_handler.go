@@ -38,3 +38,7 @@ func (h *NotificationHandler) ListNotifications(ctx context.Context, req *notifi
 		Notifications: notifications,
 	}, nil
 }
+
+func (h *NotificationHandler) CreateNotification(ctx context.Context, req *notificationpb.CreateNotificationRequest) (*notificationpb.CreateNotificationResponse, error) {
+	return h.service.CreateNotification(ctx, req)
+}

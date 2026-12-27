@@ -426,16 +426,27 @@ func (d *DB) AddUser(ctx context.Context, callerID, groupID, memberID string) (*
 }
 
 func (d *DB) ListGroups(ctx context.Context, callerID string, resolveEmail func(string) string) (*pb.ListGroupsResponse, error) {
-	listGroupsQuery := `
-  MATCH (u:User {id: $callerID})-[:OWNS]->(g:Group)
-  OPTIONAL MATCH (m:User)-[r:MEMBER_OF]->(g)
-  WITH g, collect(DISTINCT {
-	user_id: m.id,
-	added_at: r.added_at,
-	added_by: r.added_by
-  }) AS members
-  RETURN g.id AS id, g.name AS name, g.created_at AS created_at, members
-  ORDER BY g.name`
+	const listGroupsQuery = `
+	MATCH (caller:User {id: $callerID})
+	OPTIONAL MATCH (caller)-[:OWNS]->(owned:Group)
+	OPTIONAL MATCH (caller)-[:MEMBER_OF]->(joined:Group)
+	WITH collect(DISTINCT owned) + collect(DISTINCT joined) AS allGroups
+	UNWIND allGroups AS g
+	WITH DISTINCT g
+	OPTIONAL MATCH (owner:User)-[:OWNS]->(g)
+	OPTIONAL MATCH (m:User)-[r:MEMBER_OF]->(g)
+	WITH g, owner, collect(DISTINCT {
+	    user_id: m.id,
+	    added_at: r.added_at,
+	    added_by: r.added_by
+	}) AS members
+	RETURN g.id AS id,
+	       g.name AS name,
+	       owner.id AS owner_id,
+	       g.created_at AS created_at,
+	       members
+	ORDER BY g.name
+	`
 
 	session := d.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
 	defer session.Close(ctx)
@@ -453,11 +464,12 @@ func (d *DB) ListGroups(ctx context.Context, callerID string, resolveEmail func(
 			name, _ := rec.Get("name")
 			createdAt, _ := rec.Get("created_at")
 			membersRaw, _ := rec.Get("members")
+			ownerID, _ := rec.Get("owner_id")
 
 			group := &pb.Group{
 				Id:            id.(string),
 				Name:          name.(string),
-				OwnerId:       resolveEmail(callerID),
+				OwnerId:       resolveEmail(ownerID.(string)),
 				CreatedAtUnix: createdAt.(int64),
 			}
 

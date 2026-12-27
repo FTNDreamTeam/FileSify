@@ -15,14 +15,21 @@ message ListNotificationsRequest {
   string token = 1;
 }
 
+enum NotificationKind {
+  KIND_UNKNOWN = 0;
+  KIND_SHARE_FILE = 1;
+  KIND_SHARE_FOLDER = 2;
+  KIND_NEW_FILE_IN_FOLDER = 3;
+  KIND_NEW_VERSION = 4;
+}
+
 message CreateNotificationRequest {
-  string user_id = 1;
-  string type = 2;
-  string title = 3;
-  string body = 4;
-  string actor_user_id = 5;
-  string resource_id = 6;
-  string resource_type = 7;
+  NotificationKind kind = 1;
+  string recipient_user_id = 2;
+  string actor_user_id = 3;
+  string resource_id = 4;
+  string resource_name = 5;
+  string parent_folder_name = 6;
 }
 
 message CreateNotificationResponse {

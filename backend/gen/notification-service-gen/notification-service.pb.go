@@ -22,6 +22,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type NotificationKind int32
+
+const (
+	NotificationKind_KIND_UNKNOWN            NotificationKind = 0
+	NotificationKind_KIND_SHARE_FILE         NotificationKind = 1
+	NotificationKind_KIND_SHARE_FOLDER       NotificationKind = 2
+	NotificationKind_KIND_NEW_FILE_IN_FOLDER NotificationKind = 3
+	NotificationKind_KIND_NEW_VERSION        NotificationKind = 4
+)
+
+// Enum value maps for NotificationKind.
+var (
+	NotificationKind_name = map[int32]string{
+		0: "KIND_UNKNOWN",
+		1: "KIND_SHARE_FILE",
+		2: "KIND_SHARE_FOLDER",
+		3: "KIND_NEW_FILE_IN_FOLDER",
+		4: "KIND_NEW_VERSION",
+	}
+	NotificationKind_value = map[string]int32{
+		"KIND_UNKNOWN":            0,
+		"KIND_SHARE_FILE":         1,
+		"KIND_SHARE_FOLDER":       2,
+		"KIND_NEW_FILE_IN_FOLDER": 3,
+		"KIND_NEW_VERSION":        4,
+	}
+)
+
+func (x NotificationKind) Enum() *NotificationKind {
+	p := new(NotificationKind)
+	*p = x
+	return p
+}
+
+func (x NotificationKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NotificationKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_notification_service_proto_enumTypes[0].Descriptor()
+}
+
+func (NotificationKind) Type() protoreflect.EnumType {
+	return &file_notification_service_proto_enumTypes[0]
+}
+
+func (x NotificationKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use NotificationKind.Descriptor instead.
+func (NotificationKind) EnumDescriptor() ([]byte, []int) {
+	return file_notification_service_proto_rawDescGZIP(), []int{0}
+}
+
 type ListNotificationsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
@@ -67,16 +122,15 @@ func (x *ListNotificationsRequest) GetToken() string {
 }
 
 type CreateNotificationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	Body          string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	ActorUserId   string                 `protobuf:"bytes,5,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
-	ResourceId    string                 `protobuf:"bytes,6,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
-	ResourceType  string                 `protobuf:"bytes,7,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Kind             NotificationKind       `protobuf:"varint,1,opt,name=kind,proto3,enum=notification.v1.NotificationKind" json:"kind,omitempty"`
+	RecipientUserId  string                 `protobuf:"bytes,2,opt,name=recipient_user_id,json=recipientUserId,proto3" json:"recipient_user_id,omitempty"`
+	ActorUserId      string                 `protobuf:"bytes,3,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	ResourceId       string                 `protobuf:"bytes,4,opt,name=resource_id,json=resourceId,proto3" json:"resource_id,omitempty"`
+	ResourceName     string                 `protobuf:"bytes,5,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	ParentFolderName string                 `protobuf:"bytes,6,opt,name=parent_folder_name,json=parentFolderName,proto3" json:"parent_folder_name,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CreateNotificationRequest) Reset() {
@@ -109,30 +163,16 @@ func (*CreateNotificationRequest) Descriptor() ([]byte, []int) {
 	return file_notification_service_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *CreateNotificationRequest) GetUserId() string {
+func (x *CreateNotificationRequest) GetKind() NotificationKind {
 	if x != nil {
-		return x.UserId
+		return x.Kind
 	}
-	return ""
+	return NotificationKind_KIND_UNKNOWN
 }
 
-func (x *CreateNotificationRequest) GetType() string {
+func (x *CreateNotificationRequest) GetRecipientUserId() string {
 	if x != nil {
-		return x.Type
-	}
-	return ""
-}
-
-func (x *CreateNotificationRequest) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *CreateNotificationRequest) GetBody() string {
-	if x != nil {
-		return x.Body
+		return x.RecipientUserId
 	}
 	return ""
 }
@@ -151,9 +191,16 @@ func (x *CreateNotificationRequest) GetResourceId() string {
 	return ""
 }
 
-func (x *CreateNotificationRequest) GetResourceType() string {
+func (x *CreateNotificationRequest) GetResourceName() string {
 	if x != nil {
-		return x.ResourceType
+		return x.ResourceName
+	}
+	return ""
+}
+
+func (x *CreateNotificationRequest) GetParentFolderName() string {
+	if x != nil {
+		return x.ParentFolderName
 	}
 	return ""
 }
@@ -368,16 +415,15 @@ const file_notification_service_proto_rawDesc = "" +
 	"\n" +
 	"\x1anotification-service.proto\x12\x0fnotification.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"0\n" +
 	"\x18ListNotificationsRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xdc\x01\n" +
-	"\x19CreateNotificationRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
-	"\x04body\x18\x04 \x01(\tR\x04body\x12\"\n" +
-	"\ractor_user_id\x18\x05 \x01(\tR\vactorUserId\x12\x1f\n" +
-	"\vresource_id\x18\x06 \x01(\tR\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\x96\x02\n" +
+	"\x19CreateNotificationRequest\x125\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.notification.v1.NotificationKindR\x04kind\x12*\n" +
+	"\x11recipient_user_id\x18\x02 \x01(\tR\x0frecipientUserId\x12\"\n" +
+	"\ractor_user_id\x18\x03 \x01(\tR\vactorUserId\x12\x1f\n" +
+	"\vresource_id\x18\x04 \x01(\tR\n" +
 	"resourceId\x12#\n" +
-	"\rresource_type\x18\a \x01(\tR\fresourceType\",\n" +
+	"\rresource_name\x18\x05 \x01(\tR\fresourceName\x12,\n" +
+	"\x12parent_folder_name\x18\x06 \x01(\tR\x10parentFolderName\",\n" +
 	"\x1aCreateNotificationResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xb4\x02\n" +
 	"\fNotification\x12\x0e\n" +
@@ -395,7 +441,13 @@ const file_notification_service_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"`\n" +
 	"\x19ListNotificationsResponse\x12C\n" +
-	"\rnotifications\x18\x01 \x03(\v2\x1d.notification.v1.NotificationR\rnotifications2\xf0\x01\n" +
+	"\rnotifications\x18\x01 \x03(\v2\x1d.notification.v1.NotificationR\rnotifications*\x83\x01\n" +
+	"\x10NotificationKind\x12\x10\n" +
+	"\fKIND_UNKNOWN\x10\x00\x12\x13\n" +
+	"\x0fKIND_SHARE_FILE\x10\x01\x12\x15\n" +
+	"\x11KIND_SHARE_FOLDER\x10\x02\x12\x1b\n" +
+	"\x17KIND_NEW_FILE_IN_FOLDER\x10\x03\x12\x14\n" +
+	"\x10KIND_NEW_VERSION\x10\x042\xf0\x01\n" +
 	"\x13NotificationService\x12j\n" +
 	"\x11ListNotifications\x12).notification.v1.ListNotificationsRequest\x1a*.notification.v1.ListNotificationsResponse\x12m\n" +
 	"\x12CreateNotification\x12*.notification.v1.CreateNotificationRequest\x1a+.notification.v1.CreateNotificationResponseB\x1eZ\x1cgen/notification-service-genb\x06proto3"
@@ -412,27 +464,30 @@ func file_notification_service_proto_rawDescGZIP() []byte {
 	return file_notification_service_proto_rawDescData
 }
 
+var file_notification_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_notification_service_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_notification_service_proto_goTypes = []any{
-	(*ListNotificationsRequest)(nil),   // 0: notification.v1.ListNotificationsRequest
-	(*CreateNotificationRequest)(nil),  // 1: notification.v1.CreateNotificationRequest
-	(*CreateNotificationResponse)(nil), // 2: notification.v1.CreateNotificationResponse
-	(*Notification)(nil),               // 3: notification.v1.Notification
-	(*ListNotificationsResponse)(nil),  // 4: notification.v1.ListNotificationsResponse
-	(*timestamppb.Timestamp)(nil),      // 5: google.protobuf.Timestamp
+	(NotificationKind)(0),              // 0: notification.v1.NotificationKind
+	(*ListNotificationsRequest)(nil),   // 1: notification.v1.ListNotificationsRequest
+	(*CreateNotificationRequest)(nil),  // 2: notification.v1.CreateNotificationRequest
+	(*CreateNotificationResponse)(nil), // 3: notification.v1.CreateNotificationResponse
+	(*Notification)(nil),               // 4: notification.v1.Notification
+	(*ListNotificationsResponse)(nil),  // 5: notification.v1.ListNotificationsResponse
+	(*timestamppb.Timestamp)(nil),      // 6: google.protobuf.Timestamp
 }
 var file_notification_service_proto_depIdxs = []int32{
-	5, // 0: notification.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	3, // 1: notification.v1.ListNotificationsResponse.notifications:type_name -> notification.v1.Notification
-	0, // 2: notification.v1.NotificationService.ListNotifications:input_type -> notification.v1.ListNotificationsRequest
-	1, // 3: notification.v1.NotificationService.CreateNotification:input_type -> notification.v1.CreateNotificationRequest
-	4, // 4: notification.v1.NotificationService.ListNotifications:output_type -> notification.v1.ListNotificationsResponse
-	2, // 5: notification.v1.NotificationService.CreateNotification:output_type -> notification.v1.CreateNotificationResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0, // 0: notification.v1.CreateNotificationRequest.kind:type_name -> notification.v1.NotificationKind
+	6, // 1: notification.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	4, // 2: notification.v1.ListNotificationsResponse.notifications:type_name -> notification.v1.Notification
+	1, // 3: notification.v1.NotificationService.ListNotifications:input_type -> notification.v1.ListNotificationsRequest
+	2, // 4: notification.v1.NotificationService.CreateNotification:input_type -> notification.v1.CreateNotificationRequest
+	5, // 5: notification.v1.NotificationService.ListNotifications:output_type -> notification.v1.ListNotificationsResponse
+	3, // 6: notification.v1.NotificationService.CreateNotification:output_type -> notification.v1.CreateNotificationResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_notification_service_proto_init() }
@@ -445,13 +500,14 @@ func file_notification_service_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notification_service_proto_rawDesc), len(file_notification_service_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_notification_service_proto_goTypes,
 		DependencyIndexes: file_notification_service_proto_depIdxs,
+		EnumInfos:         file_notification_service_proto_enumTypes,
 		MessageInfos:      file_notification_service_proto_msgTypes,
 	}.Build()
 	File_notification_service_proto = out.File

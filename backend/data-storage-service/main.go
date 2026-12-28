@@ -16,6 +16,7 @@ import (
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/search"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/server"
 	"github.com/FTNDreamTeam/FileSify/backend/data-storage-service/internal/storage"
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/logger"
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient"
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -25,6 +26,7 @@ import (
 )
 
 func main() {
+	logger.Init("/app/logs/data-storage-service.log")
 
 	// Silo Storage Setup
 	configs := config.LoadConfigs()

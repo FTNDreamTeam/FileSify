@@ -6,6 +6,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/logger"
 	"github.com/gocql/gocql"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -22,6 +23,8 @@ import (
 )
 
 func main() {
+	logger.Init("/app/logs/notification-service.log")
+
 	configs := config.LoadConfigs()
 
 	// Setup Cassandra

@@ -18,6 +18,7 @@ import (
 
 	"github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/middleware"
 	httpTransport "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/transport/http"
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/logger"
 
 	config "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/config"
 	service "github.com/FTNDreamTeam/FileSify/backend/api-gateway/internal/service"
@@ -163,6 +164,8 @@ func (s *server) RemoveMember(ctx context.Context, req *sharingpb.RemoveMemberRe
 }
 
 func main() {
+	logger.Init("/app/logs/api-gateway.log")
+
 	configs := config.LoadConfigs()
 
 	// Internal gRPC listener (only reachable from inside the Docker network)

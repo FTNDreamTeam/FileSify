@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	gen v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency v0.0.1
+	github.com/FTNDreamTeam/FileSify/backend/pkg/logger v0.0.0-00010101000000-000000000000
 	github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0
 	github.com/elastic/go-elasticsearch/v8 v8.19.7
@@ -50,6 +51,7 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
 	gopkg.in/ini.v1 v1.67.3 // indirect
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 )
 
 replace gen => ../gen
@@ -59,3 +61,5 @@ replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency => ../pkg/idempotency
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/logger => ../pkg/logger

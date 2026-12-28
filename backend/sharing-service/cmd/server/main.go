@@ -12,6 +12,7 @@ import (
 	pb "gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/logger"
 	rpcclient "github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient"
 	tlsutil "github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 
@@ -24,6 +25,7 @@ import (
 )
 
 func main() {
+	logger.Init("/app/logs/sharing-service.log")
 	cfg := config.Load()
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

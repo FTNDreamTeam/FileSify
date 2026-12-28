@@ -15,8 +15,8 @@ import (
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient"
 	"github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/logger"
 	"github.com/FTNDreamTeam/FileSify/backend/user-service/config"
-	"github.com/FTNDreamTeam/FileSify/backend/user-service/logger"
 	"github.com/FTNDreamTeam/FileSify/backend/user-service/server"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/mongo"

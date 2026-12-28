@@ -187,5 +187,10 @@ message ComposedFileMetadataRequest {
 
 message ComposedFileMetadataResponse {
   storage.v1.FileMetaData metadata = 1;
-  sharing.ListResourceAccessorsResponse accessors = 2;
+  AccessorNames accessors = 2;
+}
+
+message AccessorNames {
+  repeated string usernames = 1;
+  repeated string group_names = 2;
 }

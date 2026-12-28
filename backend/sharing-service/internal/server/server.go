@@ -243,3 +243,11 @@ func (s *SharingServer) ListResourceAccessors(ctx context.Context, req *pb.ListR
 
 	return s.database.ListResourceAccessors(ctx, req.GetResourceId())
 }
+
+func (s *SharingServer) ListResourceAccessorNames(ctx context.Context, req *pb.ListResourceAccessorsRequest) (*pb.ListResourceAccessorNamesResponse, error) {
+	if req.GetResourceId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "resource_id is required")
+	}
+
+	return s.database.ListResourceAccessorNames(ctx, req.GetResourceId())
+}

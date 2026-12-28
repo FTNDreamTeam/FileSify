@@ -32,6 +32,7 @@ service UserService {
   rpc CheckUser(sharing.CheckUserRequest) returns (sharing.CheckUserResponse);
   rpc GetUserByID(GetUserByIDRequest) returns (UserLookupResponse);
   rpc GetUserByEmail(GetUserByEmailRequest) returns (UserLookupResponse);
+  rpc ListUsernamesByIds(ListUsernamesByIdsRequest) returns (ListUsernamesByIdsResponse);
 }
 
 message UserProfile {
@@ -225,4 +226,12 @@ message UserLookupResponse {
   string first_name = 3;
   string last_name = 4;
   bool found = 5;
+}
+
+message ListUsernamesByIdsRequest {
+  repeated string user_ids = 1;
+}
+
+message ListUsernamesByIdsResponse {
+  repeated string usernames = 1;
 }

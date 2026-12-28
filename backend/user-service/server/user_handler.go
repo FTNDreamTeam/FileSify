@@ -1112,3 +1112,52 @@ func (s *UserServer) GetUserByEmail(ctx context.Context, req *userpb.GetUserByEm
 		Found:     true,
 	}, nil
 }
+
+func (s *UserServer) ListUsernamesByIds(ctx context.Context, req *userpb.ListUsernamesByIdsRequest) (*userpb.ListUsernamesByIdsResponse, error) {
+	if len(req.GetUserIds()) < 1 {
+		log.Printf("[user_handler:1094] No ids in request")
+		return nil, status.Errorf(codes.InvalidArgument, "No users in request")
+	}
+
+	objectIDs := make([]primitive.ObjectID, 0, len(req.GetUserIds()))
+
+	for _, id := range req.GetUserIds() {
+		objectID, err := primitive.ObjectIDFromHex(id)
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "Invalid user id: %s", id)
+		}
+		objectIDs = append(objectIDs, objectID)
+	}
+
+	var users []db.UserDBModel
+
+	cursor, err := s.dbCollection.Find(
+		ctx,
+		bson.M{"_id": bson.M{"$in": objectIDs}},
+		options.Find().SetProjection(bson.M{
+			"first_name": 1,
+			"last_name":  1,
+			"email":      1,
+		}),
+	)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "Failed to query for users: %v", err)
+	}
+	defer cursor.Close(ctx)
+
+	if err := cursor.All(ctx, &users); err != nil {
+		return nil, status.Errorf(codes.Internal, "Failed to decode users: %v", err)
+	}
+
+	response := &userpb.ListUsernamesByIdsResponse{Usernames: make([]string, 0, len(users))}
+	for _, user := range users {
+		userName := strings.TrimSpace(user.FirstName + " " + user.LastName)
+		if userName == "" {
+			userName = user.Email
+		}
+
+		response.Usernames = append(response.GetUsernames(), userName)
+	}
+
+	return response, nil
+}

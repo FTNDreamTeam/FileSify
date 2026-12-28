@@ -163,6 +163,51 @@ func (s *server) RemoveMember(ctx context.Context, req *sharingpb.RemoveMemberRe
 	return s.sharingClient.RemoveMember(ctx, req)
 }
 
+func (s *server) ComposedFileMetadata(ctx context.Context, req *pb.ComposedFileMetadataRequest) (*pb.ComposedFileMetadataResponse, error) {
+	response := &pb.ComposedFileMetadataResponse{}
+	storageRequest := &storagepb.GetFileMetadataRequest{Path: req.GetPath()}
+	md, ok := metadata.FromIncomingContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "missing metadata")
+	}
+	auth := md.Get("authorization")
+	if len(auth) == 0 {
+		return nil, status.Error(codes.Unauthenticated, "missing authorization header")
+	}
+	storageRequest.Token = strings.TrimPrefix(auth[0], "Bearer ")
+	if storageRequest.Token == "" {
+		return nil, status.Error(codes.Unauthenticated, "empty token")
+	}
+
+	storageResponse, err := s.storageClient.GetFileMetadata(ctx, storageRequest)
+	if err != nil {
+		log.Printf("[main.go:180] Failed to fetch metadata: %v", err)
+		return nil, err
+	}
+	response.Metadata = storageResponse
+
+	sharingRequest := &sharingpb.ListResourceAccessorsRequest{ResourceId: response.GetMetadata().GetId()}
+	sharingResponse, err := s.sharingClient.ListResourceAccessorNames(ctx, sharingRequest)
+	if err != nil {
+		log.Printf("[main.go:190] Failed to fetch resource accessors: %v", err)
+		return nil, err
+	}
+
+	userRequest := &userpb.ListUsernamesByIdsRequest{UserIds: sharingResponse.GetUserIds()}
+	userResponse, err := s.userClient.ListUsernamesByIds(ctx, userRequest)
+	if err != nil {
+		return nil, err
+	}
+
+	response.Accessors = &pb.AccessorNames{}
+	response.Accessors.UserNames = make([]string, 0)
+	response.Accessors.UserNames = userResponse.GetUsernames()
+	response.Accessors.GroupNames = make([]string, 0)
+	response.Accessors.GroupNames = sharingResponse.GroupNames
+
+	return response, nil
+}
+
 func main() {
 	logger.Init("/app/logs/api-gateway.log")
 

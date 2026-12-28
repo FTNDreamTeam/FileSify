@@ -1545,7 +1545,7 @@
             }
         }
 
-        // Info dialog: fetch metadata and populate
+        // Info dialog: fetch composed metadata and sharing details
         function showFileInfo(file) {
             const dialog = document.getElementById('fileInfoDialog');
             if (!dialog) return;
@@ -1562,24 +1562,34 @@
             dialog.showModal();
 
             const token = localStorage.getItem('token');
-            const qs = new URLSearchParams();
-            qs.set('path', file.path);
-            qs.set('token', token);
-
-            fetch('/api/storage/file/metadata?' + qs.toString())
+            fetch('/api/storage/file/metadata/composed', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                },
+                body: JSON.stringify({ path: file.path }),
+            })
                 .then(async (res) => {
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok) {
                         throw new Error(data.message || `HTTP ${res.status}`);
                     }
-                    document.getElementById('fiName').textContent = data.name || '—';
+                    const metadata = data.metadata || {};
+                    const accessors = data.accessors || {};
+                    const sharedUsers = Array.isArray(accessors.userNames) ? accessors.userNames : [];
+                    const sharedGroups = Array.isArray(accessors.groupNames) ? accessors.groupNames : [];
+
+                    document.getElementById('fiName').textContent = metadata.name || '—';
                     // protojson serializes int64 as string — parseInt handles both
-                    document.getElementById('fiSize').textContent = formatSize(parseInt(data.size, 10) || 0);
-                    document.getElementById('fiType').textContent = data.mimeType || '—';
-                    document.getElementById('fiUploaded').textContent = formatDateTime(data);
-                    document.getElementById('fiOwner').textContent = data.userId || '—';
-                    document.getElementById('fiId').textContent = data.id || '—';
-                    document.getElementById('fiPath').textContent = data.path || '—';
+                    document.getElementById('fiSize').textContent = formatSize(parseInt(metadata.size, 10) || 0);
+                    document.getElementById('fiType').textContent = metadata.mimeType || '—';
+                    document.getElementById('fiUploaded').textContent = formatDateTime(metadata);
+                    document.getElementById('fiOwner').textContent = metadata.userId || '—';
+                    document.getElementById('fiId').textContent = metadata.id || '—';
+                    document.getElementById('fiPath').textContent = metadata.path || '—';
+                    document.getElementById('fiSharedUsers').textContent = sharedUsers.length ? sharedUsers.join(', ') : '—';
+                    document.getElementById('fiSharedGroups').textContent = sharedGroups.length ? sharedGroups.join(', ') : '—';
 
                     loadingEl.classList.add('d-none');
                     contentEl.classList.remove('d-none');

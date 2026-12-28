@@ -191,6 +191,6 @@ message ComposedFileMetadataResponse {
 }
 
 message AccessorNames {
-  repeated string usernames = 1;
+  repeated string user_names = 1;
   repeated string group_names = 2;
 }

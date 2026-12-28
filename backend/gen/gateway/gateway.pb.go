@@ -124,7 +124,7 @@ func (x *ComposedFileMetadataResponse) GetAccessors() *AccessorNames {
 
 type AccessorNames struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Usernames     []string               `protobuf:"bytes,1,rep,name=usernames,proto3" json:"usernames,omitempty"`
+	UserNames     []string               `protobuf:"bytes,1,rep,name=user_names,json=userNames,proto3" json:"user_names,omitempty"`
 	GroupNames    []string               `protobuf:"bytes,2,rep,name=group_names,json=groupNames,proto3" json:"group_names,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -160,9 +160,9 @@ func (*AccessorNames) Descriptor() ([]byte, []int) {
 	return file_gateway_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *AccessorNames) GetUsernames() []string {
+func (x *AccessorNames) GetUserNames() []string {
 	if x != nil {
-		return x.Usernames
+		return x.UserNames
 	}
 	return nil
 }
@@ -184,9 +184,10 @@ const file_gateway_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\x8d\x01\n" +
 	"\x1cComposedFileMetadataResponse\x124\n" +
 	"\bmetadata\x18\x01 \x01(\v2\x18.storage.v1.FileMetaDataR\bmetadata\x127\n" +
-	"\taccessors\x18\x02 \x01(\v2\x19.gateway.v1.AccessorNamesR\taccessors\"N\n" +
-	"\rAccessorNames\x12\x1c\n" +
-	"\tusernames\x18\x01 \x03(\tR\tusernames\x12\x1f\n" +
+	"\taccessors\x18\x02 \x01(\v2\x19.gateway.v1.AccessorNamesR\taccessors\"O\n" +
+	"\rAccessorNames\x12\x1d\n" +
+	"\n" +
+	"user_names\x18\x01 \x03(\tR\tuserNames\x12\x1f\n" +
 	"\vgroup_names\x18\x02 \x03(\tR\n" +
 	"groupNames2\x9f\x1b\n" +
 	"\x0eGatewayService\x12u\n" +

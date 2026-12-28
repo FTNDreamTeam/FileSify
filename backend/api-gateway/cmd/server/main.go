@@ -198,8 +198,8 @@ func (s *server) ComposedFileMetadata(ctx context.Context, req *pb.ComposedFileM
 	}
 
 	response.Accessors = &pb.AccessorNames{}
-	response.Accessors.Usernames = make([]string, 0)
-	response.Accessors.Usernames = userResponse.GetUsernames()
+	response.Accessors.UserNames = make([]string, 0)
+	response.Accessors.UserNames = userResponse.GetUsernames()
 	response.Accessors.GroupNames = make([]string, 0)
 	response.Accessors.GroupNames = sharingResponse.GroupNames
 

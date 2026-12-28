@@ -71,9 +71,9 @@ func (x *ComposedFileMetadataRequest) GetPath() string {
 }
 
 type ComposedFileMetadataResponse struct {
-	state         protoimpl.MessageState                             `protogen:"open.v1"`
-	Metadata      *data_storage_service_gen.FileMetaData             `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
-	Accessors     *sharing_service_gen.ListResourceAccessorsResponse `protobuf:"bytes,2,opt,name=accessors,proto3" json:"accessors,omitempty"`
+	state         protoimpl.MessageState                 `protogen:"open.v1"`
+	Metadata      *data_storage_service_gen.FileMetaData `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	Accessors     *AccessorNames                         `protobuf:"bytes,2,opt,name=accessors,proto3" json:"accessors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -115,9 +115,61 @@ func (x *ComposedFileMetadataResponse) GetMetadata() *data_storage_service_gen.F
 	return nil
 }
 
-func (x *ComposedFileMetadataResponse) GetAccessors() *sharing_service_gen.ListResourceAccessorsResponse {
+func (x *ComposedFileMetadataResponse) GetAccessors() *AccessorNames {
 	if x != nil {
 		return x.Accessors
+	}
+	return nil
+}
+
+type AccessorNames struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Usernames     []string               `protobuf:"bytes,1,rep,name=usernames,proto3" json:"usernames,omitempty"`
+	GroupNames    []string               `protobuf:"bytes,2,rep,name=group_names,json=groupNames,proto3" json:"group_names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccessorNames) Reset() {
+	*x = AccessorNames{}
+	mi := &file_gateway_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessorNames) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessorNames) ProtoMessage() {}
+
+func (x *AccessorNames) ProtoReflect() protoreflect.Message {
+	mi := &file_gateway_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessorNames.ProtoReflect.Descriptor instead.
+func (*AccessorNames) Descriptor() ([]byte, []int) {
+	return file_gateway_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AccessorNames) GetUsernames() []string {
+	if x != nil {
+		return x.Usernames
+	}
+	return nil
+}
+
+func (x *AccessorNames) GetGroupNames() []string {
+	if x != nil {
+		return x.GroupNames
 	}
 	return nil
 }
@@ -129,10 +181,14 @@ const file_gateway_proto_rawDesc = "" +
 	"\rgateway.proto\x12\n" +
 	"gateway.v1\x1a\x1adata-storage-service.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1anotification-service.proto\x1a\x15sharing-service.proto\x1a\x12user-service.proto\"1\n" +
 	"\x1bComposedFileMetadataRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\x9a\x01\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\x8d\x01\n" +
 	"\x1cComposedFileMetadataResponse\x124\n" +
-	"\bmetadata\x18\x01 \x01(\v2\x18.storage.v1.FileMetaDataR\bmetadata\x12D\n" +
-	"\taccessors\x18\x02 \x01(\v2&.sharing.ListResourceAccessorsResponseR\taccessors2\x9f\x1b\n" +
+	"\bmetadata\x18\x01 \x01(\v2\x18.storage.v1.FileMetaDataR\bmetadata\x127\n" +
+	"\taccessors\x18\x02 \x01(\v2\x19.gateway.v1.AccessorNamesR\taccessors\"N\n" +
+	"\rAccessorNames\x12\x1c\n" +
+	"\tusernames\x18\x01 \x03(\tR\tusernames\x12\x1f\n" +
+	"\vgroup_names\x18\x02 \x03(\tR\n" +
+	"groupNames2\x9f\x1b\n" +
 	"\x0eGatewayService\x12u\n" +
 	"\fRegisterUser\x12$.user_service.v1.RegisterUserRequest\x1a%.user_service.v1.RegisterUserResponse\"\x18\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/register\x12i\n" +
 	"\tLoginUser\x12!.user_service.v1.LoginUserRequest\x1a\".user_service.v1.LoginUserResponse\"\x15\x82\xd3\xe4\x93\x02\x0f:\x01*\"\n" +
@@ -179,12 +235,12 @@ func file_gateway_proto_rawDescGZIP() []byte {
 	return file_gateway_proto_rawDescData
 }
 
-var file_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_gateway_proto_goTypes = []any{
 	(*ComposedFileMetadataRequest)(nil),                        // 0: gateway.v1.ComposedFileMetadataRequest
 	(*ComposedFileMetadataResponse)(nil),                       // 1: gateway.v1.ComposedFileMetadataResponse
-	(*data_storage_service_gen.FileMetaData)(nil),              // 2: storage.v1.FileMetaData
-	(*sharing_service_gen.ListResourceAccessorsResponse)(nil),  // 3: sharing.ListResourceAccessorsResponse
+	(*AccessorNames)(nil),                                      // 2: gateway.v1.AccessorNames
+	(*data_storage_service_gen.FileMetaData)(nil),              // 3: storage.v1.FileMetaData
 	(*user_service_gen.RegisterUserRequest)(nil),               // 4: user_service.v1.RegisterUserRequest
 	(*user_service_gen.LoginUserRequest)(nil),                  // 5: user_service.v1.LoginUserRequest
 	(*user_service_gen.VerifyAccountRequest)(nil),              // 6: user_service.v1.VerifyAccountRequest
@@ -239,8 +295,8 @@ var file_gateway_proto_goTypes = []any{
 	(*data_storage_service_gen.ShareFolderResponse)(nil),       // 55: storage.v1.ShareFolderResponse
 }
 var file_gateway_proto_depIdxs = []int32{
-	2,  // 0: gateway.v1.ComposedFileMetadataResponse.metadata:type_name -> storage.v1.FileMetaData
-	3,  // 1: gateway.v1.ComposedFileMetadataResponse.accessors:type_name -> sharing.ListResourceAccessorsResponse
+	3,  // 0: gateway.v1.ComposedFileMetadataResponse.metadata:type_name -> storage.v1.FileMetaData
+	2,  // 1: gateway.v1.ComposedFileMetadataResponse.accessors:type_name -> gateway.v1.AccessorNames
 	4,  // 2: gateway.v1.GatewayService.RegisterUser:input_type -> user_service.v1.RegisterUserRequest
 	5,  // 3: gateway.v1.GatewayService.LoginUser:input_type -> user_service.v1.LoginUserRequest
 	6,  // 4: gateway.v1.GatewayService.VerifyAccount:input_type -> user_service.v1.VerifyAccountRequest
@@ -287,7 +343,7 @@ var file_gateway_proto_depIdxs = []int32{
 	45, // 45: gateway.v1.GatewayService.ListUsers:output_type -> user_service.v1.ListUsersResponse
 	46, // 46: gateway.v1.GatewayService.RequestResetPassword:output_type -> user_service.v1.RequestResetPasswordResponse
 	47, // 47: gateway.v1.GatewayService.VerifyResetPassword:output_type -> user_service.v1.VerifyResetPasswordResponse
-	2,  // 48: gateway.v1.GatewayService.GetFileMetadata:output_type -> storage.v1.FileMetaData
+	3,  // 48: gateway.v1.GatewayService.GetFileMetadata:output_type -> storage.v1.FileMetaData
 	48, // 49: gateway.v1.GatewayService.Search:output_type -> storage.v1.SearchResponse
 	49, // 50: gateway.v1.GatewayService.CreateGroup:output_type -> sharing.CreateGroupResponse
 	50, // 51: gateway.v1.GatewayService.AddUser:output_type -> sharing.AddUserResponse
@@ -315,7 +371,7 @@ func file_gateway_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gateway_proto_rawDesc), len(file_gateway_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -185,13 +185,23 @@ func (s *server) ComposedFileMetadata(ctx context.Context, req *pb.ComposedFileM
 	response.Metadata = storageResponse
 
 	sharingRequest := &sharingpb.ListResourceAccessorsRequest{ResourceId: response.GetMetadata().GetId()}
-	sharingResponse, err := s.sharingClient.ListResourceAccessors(ctx, sharingRequest)
+	sharingResponse, err := s.sharingClient.ListResourceAccessorNames(ctx, sharingRequest)
 	if err != nil {
 		log.Printf("[main.go:190] Failed to fetch resource accessors: %v", err)
 		return nil, err
 	}
 
-	response.Accessors = sharingResponse
+	userRequest := &userpb.ListUsernamesByIdsRequest{UserIds: sharingResponse.GetUserIds()}
+	userResponse, err := s.userClient.ListUsernamesByIds(ctx, userRequest)
+	if err != nil {
+		return nil, err
+	}
+
+	response.Accessors = &pb.AccessorNames{}
+	response.Accessors.Usernames = make([]string, 0)
+	response.Accessors.Usernames = userResponse.GetUsernames()
+	response.Accessors.GroupNames = make([]string, 0)
+	response.Accessors.GroupNames = sharingResponse.GroupNames
 
 	return response, nil
 }

@@ -1577,8 +1577,8 @@
                     }
                     const metadata = data.metadata || {};
                     const accessors = data.accessors || {};
-                    const sharedUsers = Array.isArray(accessors.userIds) ? accessors.userIds : [];
-                    const sharedGroups = Array.isArray(accessors.groupIds) ? accessors.groupIds : [];
+                    const sharedUsers = Array.isArray(accessors.userNames) ? accessors.userNames : [];
+                    const sharedGroups = Array.isArray(accessors.groupNames) ? accessors.groupNames : [];
 
                     document.getElementById('fiName').textContent = metadata.name || '—';
                     // protojson serializes int64 as string — parseInt handles both

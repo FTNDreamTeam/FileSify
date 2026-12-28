@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"time"
 
@@ -43,6 +44,7 @@ func (s *TwoFactorService) GenerateOTP(ctx context.Context, userId string) (stri
 		return "", status.Errorf(codes.Internal, "[user-service/two-factor] Failed to set Redis cooldown: %s", err)
 	}
 	if !ok {
+		slog.Warn("2fa_cooldown", "event", "auth.2fa.failed", "reason", "cooldown", "user_id", userId, "status", "failure")
 		return "", status.Errorf(codes.PermissionDenied, "[user-service/two-factor] Please wait 60 seconds before requesting a new code %s", err)
 	}
 
@@ -82,12 +84,14 @@ func (s *TwoFactorService) VerifyOTP(ctx context.Context, userId string, submitt
 		s.rdb.Expire(ctx, attemptsKey, 5*time.Minute)
 	}
 	if attempts > 5 {
+		slog.Warn("2fa_bruteforce", "event", "auth.2fa.failed", "reason", "too_many_attempts", "user_id", userId, "attempts", attempts, "status", "failure")
 		s.rdb.Del(ctx, codeKey) // Invalidate OTP immediately on brute-force
 		return false, status.Errorf(codes.PermissionDenied, "[user-service/two-factor] Too many failed attempts, request a new codes:%s", err)
 	}
 
 	storedHash, err := s.rdb.Get(ctx, codeKey).Result()
 	if err == redis.Nil {
+		slog.Warn("2fa_expired", "event", "auth.2fa.failed", "reason", "code_expired", "user_id", userId, "status", "failure")
 		return false, status.Errorf(codes.Internal, "[user-service/two-factor] Code expired or not found:%s", err)
 	}
 	if err != nil {
@@ -96,6 +100,7 @@ func (s *TwoFactorService) VerifyOTP(ctx context.Context, userId string, submitt
 
 	submittedHash := s.hashOTP(userId, submittedCode)
 	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(submittedHash)) != 1 {
+		slog.Warn("2fa_wrong_code", "event", "auth.2fa.failed", "reason", "wrong_code", "user_id", userId, "status", "failure")
 		return false, status.Errorf(codes.PermissionDenied, "[user-service/two-factor] Codes do not match:%s", err)
 	}
 
@@ -137,6 +142,7 @@ func (s *TwoFactorService) CompleteChallenge(ctx context.Context, pendingToken s
 
 	rawSession, err := s.rdb.Get(ctx, pendingKey).Result()
 	if err == redis.Nil {
+		slog.Warn("2fa_session_expired", "event", "auth.token.invalid", "reason", "session_expired", "token_prefix", pendingToken[:min(8, len(pendingToken))], "status", "failure")
 		return nil, status.Errorf(codes.NotFound, "[user-service/two-factor] Login session expired please login again:%s", err)
 	}
 	if err != nil {

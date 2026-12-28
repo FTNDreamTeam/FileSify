@@ -3,7 +3,7 @@ package server
 import (
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 
@@ -38,6 +38,7 @@ func GenerateToken(userID, email string, role db.Role) (string, error) {
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := tok.SignedString(jwtSecret())
 	if err != nil {
+		slog.Error("token_sign_failed", "event", "auth.token.sign_failed", "reason", err.Error(), "status", "failure")
 		return "", fmt.Errorf("sign jwt: %w", err)
 	}
 	return signed, nil
@@ -53,11 +54,24 @@ func ParseAndValidateToken(tokenString string) (string, db.Role, error) {
 	})
 
 	if err != nil {
-		log.Println("err at jwt.ParseWithClaims")
+		// Classify the failure for the audit log
+		reason := "malformed"
+		switch {
+		case errors.Is(err, jwt.ErrTokenExpired):
+			reason = "expired"
+		case errors.Is(err, jwt.ErrTokenSignatureInvalid):
+			reason = "signature_invalid"
+		case errors.Is(err, jwt.ErrTokenMalformed):
+			reason = "malformed"
+		case errors.Is(err, jwt.ErrTokenNotValidYet):
+			reason = "not_yet_valid"
+		}
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", reason, "status", "failure")
 		return "", db.UKNOWN, fmt.Errorf("Invalid token: %v", err)
 	}
 
 	if !token.Valid {
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "not_valid", "status", "failure")
 		return "", db.UKNOWN, errors.New("Token is not valid")
 	}
 
@@ -66,10 +80,12 @@ func ParseAndValidateToken(tokenString string) (string, db.Role, error) {
 		userID = claims.Subject
 	}
 	if userID == "" {
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "missing_subject", "status", "failure")
 		return "", db.UKNOWN, errors.New("UserId not found in token claims")
 	}
 	role, _ := db.RoleFromString(claims.Role)
 	if !role.IsValid() {
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "invalid_role", "status", "failure")
 		return userID, db.UKNOWN, errors.New("Invalid or missing role in token claims")
 	}
 	return userID, role, nil

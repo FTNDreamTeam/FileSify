@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"log/slog"
 	"net"
 	"time"
 
@@ -49,6 +50,7 @@ func main() {
 			CBFailureThreshold: configs.CB_FAILURE_THRESHOLD,
 		})
 		if err != nil {
+			slog.Error("tls_dial_failed", "event", "tls.backend.failed", "target", target, "reason", "client_dial_failed", "error", err.Error(), "status", "failure")
 			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
 		}
 		return conn
@@ -73,6 +75,7 @@ func main() {
 	// Secured server connection
 	serverCreds, err := tlsutil.GetServerCreds("notification-service")
 	if err != nil {
+		slog.Error("tls_server_creds_failed", "event", "tls.backend.failed", "target", "notification-service", "reason", "server_creds_load_failed", "error", err.Error(), "status", "failure")
 		log.Fatalf("Failed to load server creds: %v", err)
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))

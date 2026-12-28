@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -83,7 +84,7 @@ func (s *server) RenameFile(ctx context.Context, request *storagepb.RenameFileRe
 func (s *server) ListNotifications(ctx context.Context, request *notificationpb.ListNotificationsRequest) (*notificationpb.ListNotificationsResponse, error) {
 	resp, err := s.notificationClient.ListNotifications(ctx, request)
 	if err != nil {
-		log.Printf("fallback: notification-service unavailable, returning empty list (reason=%v)", err)
+		slog.Warn("fallback_triggered", "event", "resilience.fallback", "service", "notification-service", "reason", "unavailable", "error", err.Error(), "status", "failure")
 		return &notificationpb.ListNotificationsResponse{}, nil
 	}
 	return resp, nil
@@ -187,6 +188,7 @@ func main() {
 			RetryBackoff:       configs.RETRY_BACKOFF,
 		})
 		if err != nil {
+			slog.Error("tls_dial_failed", "event", "tls.backend.failed", "target", target, "reason", "client_dial_failed", "error", err.Error(), "status", "failure")
 			log.Fatalf("Failed to initialize gRPC client for %s: %v", target, err)
 		}
 		return conn
@@ -215,6 +217,7 @@ func main() {
 	// Secured gRPC server
 	serverCreds, err := tlsutil.GetServerCreds("api-gateway")
 	if err != nil {
+		slog.Error("tls_server_creds_failed", "event", "tls.backend.failed", "target", "api-gateway", "reason", "server_creds_load_failed", "error", err.Error(), "status", "failure")
 		log.Fatalln("Failed to load server creds:", err)
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(serverCreds))

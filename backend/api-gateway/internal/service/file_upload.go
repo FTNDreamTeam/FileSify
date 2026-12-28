@@ -10,7 +10,7 @@ import (
 	storagepb "gen/data-storage-service-gen"
 	userpb "gen/user-service-gen"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -68,7 +68,7 @@ func (s *FileUploadService) validateTokenWithFallback(ctx context.Context, token
 		return authResp.GetUserId(), nil
 	}
 	if userID, ok := s.tokenCache.Get(token); ok {
-		log.Printf("fallback: gateway upload using cached token user=%s (reason=%v)", userID, err)
+		slog.Warn("fallback_triggered", "event", "resilience.fallback", "service", "user-service", "operation", "validate_token", "user_id", userID, "reason", "cached", "status", "failure")
 		return userID, nil
 	}
 	return "", ErrUnauthorized
@@ -85,11 +85,11 @@ func (s *FileUploadService) checkQuotaWithFallback(ctx context.Context, userID s
 	}
 
 	if quota, ok := s.quotaCache.Get(userID); ok {
-		log.Printf("fallback: gateway using cached quota=%dMB user=%s (reason=%v)", quota, userID, err)
+		slog.Warn("fallback_triggered", "event", "resilience.fallback", "service", "user-service", "operation", "check_quota", "user_id", userID, "quota_mb", quota, "reason", "cached", "status", "failure")
 		return int64(quota) >= fileSize/mb
 	}
 
-	log.Printf("fallback: gateway has no cached quota, allowing upload optimistically user=%s (reason=%v)", userID, err)
+	slog.Warn("fallback_triggered", "event", "resilience.fallback", "service", "user-service", "operation", "check_quota", "user_id", userID, "reason", "optimistic_allow", "status", "failure")
 	return true
 }
 

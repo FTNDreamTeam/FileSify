@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -27,17 +28,20 @@ func (h *FileUploadHandler) RegisterRoutes(mux *runtime.ServeMux) error {
 func (h *FileUploadHandler) handleUpload(w http.ResponseWriter, r *http.Request, _ map[string]string) {
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if token == "" {
+		slog.Warn("validation_failure", "event", "gateway.upload.validation", "field", "authorization", "reason", "missing", "status", "failure")
 		http.Error(w, "Missing authorization token", http.StatusUnauthorized)
 		return
 	}
 
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		slog.Warn("validation_failure", "event", "gateway.upload.validation", "field", "multipart_form", "reason", "parse_failed", "error", err.Error(), "status", "failure")
 		http.Error(w, "Invalid multipart form data", http.StatusBadRequest)
 		return
 	}
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
+		slog.Warn("validation_failure", "event", "gateway.upload.validation", "field", "file", "reason", "missing", "error", err.Error(), "status", "failure")
 		http.Error(w, "Missing field 'file' in request", http.StatusBadRequest)
 		return
 	}
@@ -76,6 +80,7 @@ func (h *FileUploadHandler) handleUpload(w http.ResponseWriter, r *http.Request,
 func (h *FileUploadHandler) writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, service.ErrUnauthorized):
+		slog.Warn("access_denied", "event", "gateway.access.denied", "action", "upload", "reason", "unauthorized", "error", err.Error(), "status", "failure")
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 	case errors.Is(err, service.ErrFileTooLarge), errors.Is(err, service.ErrQuotaExceeded):
 		http.Error(w, err.Error(), http.StatusBadRequest)

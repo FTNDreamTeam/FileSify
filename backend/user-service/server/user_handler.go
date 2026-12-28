@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"os"
 	"strings"
@@ -98,13 +97,14 @@ func EnsureTTLIndex(ctx context.Context, collection *mongo.Collection) error {
 		return fmt.Errorf("failed to create TTL index: %w", err)
 	}
 
-	log.Printf("Successfully created or verified TTL index: %s", name)
+	slog.Info("ttl_index_created", "event", "user.init.ttl_index", "index_name", name, "status", "success")
 	return nil
 }
 
 func (s *UserServer) VerifyAccount(ctx context.Context, req *userpb.VerifyAccountRequest) (*userpb.VerifyAccountResponse, error) {
 	token := strings.TrimPrefix(req.GetToken(), "veri")
 	if token == "" {
+		slog.Warn("validation_failure", "event", "user.verify.validation", "field", "token", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "verification token is required")
 	}
 
@@ -157,6 +157,7 @@ func (s *UserServer) RequestMagicLink(ctx context.Context, req *userpb.RequestMa
 func (s *UserServer) requestMagicLink(ctx context.Context, req *userpb.RequestMagicLinkRequest) (*userpb.RequestMagicLinkResponse, error) {
 	email := strings.TrimSpace(req.GetEmail())
 	if email == "" {
+		slog.Warn("validation_failure", "event", "auth.magic_link.validation", "field", "email", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "email is required")
 	}
 
@@ -286,24 +287,30 @@ func (s *UserServer) registerUser(ctx context.Context, req *userpb.RegisterUserR
 	password := req.GetPassword()
 
 	if err := validateEmail(email); err != nil {
+		slog.Warn("validation_failure", "event", "user.register.validation", "field", "email", "reason", "invalid_format", "status", "failure")
 		return nil, err
 	}
 	if err := validateName("first name", firstName); err != nil {
+		slog.Warn("validation_failure", "event", "user.register.validation", "field", "first_name", "reason", "invalid_format", "status", "failure")
 		return nil, err
 	}
 	if err := validateName("last name", lastName); err != nil {
+		slog.Warn("validation_failure", "event", "user.register.validation", "field", "last_name", "reason", "invalid_format", "status", "failure")
 		return nil, err
 	}
 	if err := validatePassword(password); err != nil {
+		slog.Warn("validation_failure", "event", "user.register.validation", "field", "password", "reason", "weak_password", "status", "failure")
 		return nil, err
 	}
 
 	var existingUser db.UserDBModel
 	err := s.dbCollection.FindOne(ctx, bson.M{"email": email}).Decode(&existingUser)
 	if err == nil {
+		slog.Warn("validation_failure", "event", "user.register.validation", "field", "email", "reason", "already_exists", "status", "failure")
 		return nil, status.Error(codes.AlreadyExists, "a user with this email already exists")
 	}
 	if !errors.Is(err, mongo.ErrNoDocuments) {
+		slog.Error("register_db_error", "event", "user.register.failed", "reason", "db_error", "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "failed to check existing user: %v", err)
 	}
 
@@ -354,7 +361,7 @@ func (s *UserServer) registerUser(ctx context.Context, req *userpb.RegisterUserR
 		})
 
 		if mailErr != nil {
-			log.Printf("Asynchronous email dispatch failed for %s: %v", newUser.Email, mailErr)
+			slog.Error("email_dispatch_failed", "event", "user.email.dispatch_failed", "type", "verification", "error", mailErr.Error(), "status", "failure")
 		}
 
 	}()
@@ -384,8 +391,7 @@ func (s *UserServer) registerUser(ctx context.Context, req *userpb.RegisterUserR
 		Message: "User registration successful",
 	}
 
-	println(returnUser)
-
+	slog.Info("register_success", "event", "user.register", "user_id", newUser.ID.Hex(), "status", "success")
 	return returnUser, nil
 }
 
@@ -406,7 +412,7 @@ func (s *UserServer) LoginUser(ctx context.Context, req *userpb.LoginUserRequest
 			slog.Warn("login_failure", "event", "auth.login.failed", "reason", "no_user", "status", "failure")
 			return nil, status.Error(codes.Unauthenticated, "invalid email or password")
 		}
-		log.Printf("Database error: %v", err)
+		slog.Error("login_failure", "event", "auth.login.failed", "reason", "db_error", "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "login lookup failed: %v", err)
 
 	}
@@ -417,7 +423,7 @@ func (s *UserServer) LoginUser(ctx context.Context, req *userpb.LoginUserRequest
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		log.Printf("Token generating error: %v", err)
+		slog.Warn("login_failure", "event", "auth.login.failed", "reason", "bad_password", "user_id", user.ID.Hex(), "status", "failure")
 		return nil, status.Error(codes.Unauthenticated, "invalid email or password")
 	}
 
@@ -427,6 +433,7 @@ func (s *UserServer) LoginUser(ctx context.Context, req *userpb.LoginUserRequest
 	}
 
 	if user.TwoFactor {
+		slog.Info("2fa_challenge_started", "event", "auth.2fa.started", "user_id", user.ID.Hex(), "status", "success")
 		pendingToken, code, err := s.twoFactorService.StartChallenge(ctx, user.ID.Hex(), user.Email, user.Role)
 		if err != nil {
 			return nil, err
@@ -480,9 +487,11 @@ func (s *UserServer) ChangePassword(ctx context.Context, req *userpb.ChangePassw
 	newPw := req.GetNewPassword()
 
 	if err := validatePassword(newPw); err != nil {
+		slog.Warn("validation_failure", "event", "user.password.validation", "field", "new_password", "reason", "weak_password", "status", "failure")
 		return nil, err
 	}
 	if email == "" || currentPw == "" {
+		slog.Warn("validation_failure", "event", "user.password.validation", "reason", "missing_fields", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "email and current password are required")
 	}
 
@@ -551,12 +560,14 @@ func (s *UserServer) verify2FA(ctx context.Context, req *userpb.Verify2FARequest
 		return nil, status.Errorf(codes.PermissionDenied, "[user-service] Error while generating token:%s", err)
 	}
 
+	slog.Info("2fa_success", "event", "auth.2fa.success", "user_id", session.UserID, "status", "success")
 	return &userpb.Verify2FAResponse{Token: token}, nil
 }
 
 func (s *UserServer) ValidateToken(ctx context.Context, req *userpb.ValidateTokenRequest) (*userpb.ValidateTokenResponse, error) {
 	userId, role, err := ParseAndValidateToken(req.GetToken())
 	if err != nil {
+		slog.Warn("validate_token_failed", "event", "auth.token.invalid", "endpoint", "ValidateToken", "reason", "parse_failed", "status", "failure")
 		return nil, status.Errorf(codes.InvalidArgument, "Invalid token")
 	}
 
@@ -577,10 +588,10 @@ func (s *UserServer) CheckStorageQuota(ctx context.Context, req *storagepb.Check
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, status.Errorf(codes.NotFound, "Couldn't find user with ID:%v", err)
 		}
-		log.Printf("Database error: %v", err)
+		slog.Error("quota_check_failed", "event", "user.quota.check_failed", "reason", "db_error", "user_id", req.GetUserId(), "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "Failed to load user from db: %v", err)
 	}
-	log.Printf("Remaining quota:%d", user.StorageQuota-user.UsedQuota)
+	slog.Info("quota_checked", "event", "user.quota.checked", "user_id", req.GetUserId(), "remaining", user.StorageQuota-user.UsedQuota, "status", "success")
 
 	return &storagepb.CheckStorageQuotaResponse{Quota: user.StorageQuota - user.UsedQuota}, nil
 }
@@ -596,7 +607,7 @@ func (s *UserServer) changeUsedQuota(ctx context.Context, req *storagepb.ChangeQ
 	}
 	res, err := s.dbCollection.UpdateByID(ctx, userId, bson.M{"$inc": bson.M{"used_quota": req.GetAmount()}})
 	if err != nil {
-		log.Printf("Failed to change quota:%v", err)
+		slog.Error("state_unexpected", "event", "user.state.unexpected", "reason", "quota_update_failed", "user_id", req.GetUserId(), "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "Failed to change quota:%v", err)
 	}
 	if res.MatchedCount == 0 {
@@ -608,14 +619,12 @@ func (s *UserServer) changeUsedQuota(ctx context.Context, req *storagepb.ChangeQ
 func (s *UserServer) ListExpansionReq(ctx context.Context, req *userpb.ListExpansionReqRequest) (*userpb.ListExpansionReqResponse, error) {
 	md, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
-		fmt.Print("Error loading metadata")
 		slog.Error("requests", "event", "quota.list_requests", "status", "no_metadata", "error", "Error loading metadata from request context")
 		return nil, status.Error(codes.NotFound, "Error loading metadata")
 	}
 
 	tokens := md.Get("authorization")
 	if len(tokens) < 1 {
-		fmt.Println("No token present")
 		slog.Error("requests", "event", "quota.list_requests", "status", "no_token", "error", "No token present in context metadata")
 		return nil, status.Error(codes.NotFound, "No token present")
 	}
@@ -654,11 +663,12 @@ func (s *UserServer) ListExpansionReq(ctx context.Context, req *userpb.ListExpan
 			s.requestCollection.InsertOne(ctx, request)
 			return nil, status.Errorf(codes.NotFound, "Couldn't find user with ID:%v", err)
 		}
-		log.Printf("Database error: %v", err)
+		slog.Error("requests", "event", "quota.list_requests", "status", "db_error", "error", err.Error())
 		return nil, status.Errorf(codes.Internal, "Failed to load user from db: %v", err)
 	}
 
 	if user.Role != db.ADMIN {
+		slog.Warn("access_denied", "event", "admin.action.denied", "action", "quota.list_requests", "reason", "not_admin", "status", "failure")
 		return nil, status.Error(codes.PermissionDenied, "User is not an admin")
 	}
 
@@ -703,6 +713,7 @@ func (s *UserServer) ListExpansionReq(ctx context.Context, req *userpb.ListExpan
 		}
 		s.requestCollection.InsertOne(ctx, request)
 	}
+	slog.Info("admin_action", "event", "admin.action", "action", "quota.list_requests", "count", len(result), "status", "success")
 	return &userpb.ListExpansionReqResponse{Requests: result}, nil
 }
 
@@ -713,11 +724,13 @@ func (s *UserServer) CreateExpansionReq(ctx context.Context, req *userpb.CreateE
 func (s *UserServer) createExpansionReq(ctx context.Context, req *userpb.CreateExpansionReqRequest) (*userpb.CreateExpansionReqResponse, error) {
 	// Validation
 	if req.GetAmount() == 0 {
+		slog.Warn("validation_failure", "event", "quota.create_request.validation", "field", "amount", "reason", "zero", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "Requested amount cannot be zero")
 	}
 
 	const maxExpansionMB = 10240
 	if req.GetAmount() > maxExpansionMB {
+		slog.Warn("validation_failure", "event", "quota.create_request.validation", "field", "amount", "reason", "exceeds_max", "value", req.GetAmount(), "status", "failure")
 		return nil, status.Errorf(codes.InvalidArgument, "You cannot request more than 10 GB (%d MB) at once", maxExpansionMB)
 	}
 
@@ -808,6 +821,7 @@ func (s *UserServer) handleExpansionReq(ctx context.Context, req *userpb.HandleE
 		return nil, status.Errorf(codes.Unauthenticated, "Invalid token: %v", err)
 	}
 	if role != db.ADMIN {
+		slog.Warn("access_denied", "event", "admin.action.denied", "action", "quota.handle", "reason", "not_admin", "status", "failure")
 		return nil, status.Error(codes.PermissionDenied, "User is not an admin")
 	}
 
@@ -816,8 +830,10 @@ func (s *UserServer) handleExpansionReq(ctx context.Context, req *userpb.HandleE
 	err = s.requestCollection.FindOne(ctx, bson.M{"email": req.GetEmail(), "status": db.ON_WAIT}).Decode(&expansionReq)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
+			slog.Info("admin_action", "event", "admin.action", "action", "quota.handle", "target", req.GetEmail(), "reason", "request_not_found", "status", "failure")
 			return nil, status.Errorf(codes.NotFound, "No pending request found for %s", req.GetEmail())
 		}
+		slog.Error("admin_action", "event", "admin.action", "action", "quota.handle", "reason", "db_error", "target", req.GetEmail(), "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "Database error: %v", err)
 	}
 
@@ -829,6 +845,7 @@ func (s *UserServer) handleExpansionReq(ctx context.Context, req *userpb.HandleE
 			bson.M{"$inc": bson.M{"storage_quota": int32(expansionReq.Amount)}},
 		)
 		if err != nil {
+			slog.Error("admin_action", "event", "admin.action", "action", "quota.handle", "reason", "quota_update_failed", "target", req.GetEmail(), "error", err.Error(), "status", "failure")
 			return nil, status.Errorf(codes.Internal, "Failed to update user quota: %v", err)
 		}
 	}
@@ -845,6 +862,7 @@ func (s *UserServer) handleExpansionReq(ctx context.Context, req *userpb.HandleE
 		bson.M{"$set": bson.M{"status": newStatus}},
 	)
 	if err != nil {
+		slog.Error("admin_action", "event", "admin.action", "action", "quota.handle", "reason", "status_update_failed", "target", req.GetEmail(), "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "Failed to update request status: %v", err)
 	}
 
@@ -852,6 +870,7 @@ func (s *UserServer) handleExpansionReq(ctx context.Context, req *userpb.HandleE
 	if req.GetApprove() {
 		action = "approved"
 	}
+	slog.Info("admin_action", "event", "admin.action", "action", "quota."+action, "target", req.GetEmail(), "status", "success")
 
 	return &userpb.HandleExpansionReqResponse{
 		Message: fmt.Sprintf("Request for %s successfully %s", req.GetEmail(), action),
@@ -876,6 +895,7 @@ func (s *UserServer) ListUsers(ctx context.Context, req *userpb.ListUsersRequest
 	}
 
 	if role != db.ADMIN {
+		slog.Warn("access_denied", "event", "admin.action.denied", "action", "user.list", "reason", "not_admin", "status", "failure")
 		return nil, status.Error(codes.PermissionDenied, "User is not an admin")
 	}
 
@@ -906,7 +926,7 @@ func (s *UserServer) ListUsers(ctx context.Context, req *userpb.ListUsersRequest
 			Role:         u.Role.String(),
 		})
 	}
-
+	slog.Info("admin_action", "event", "admin.action", "action", "user.list", "count", len(result), "status", "success")
 	return &userpb.ListUsersResponse{Users: result}, nil
 }
 
@@ -917,6 +937,7 @@ func (s *UserServer) RequestResetPassword(ctx context.Context, req *userpb.Reque
 func (s *UserServer) requestResetPassword(ctx context.Context, req *userpb.RequestResetPasswordRequest) (*userpb.RequestResetPasswordResponse, error) {
 	email := req.GetEmail()
 	if err := validateEmail(email); err != nil {
+		slog.Warn("validation_failure", "event", "user.password_reset.validation", "field", "email", "reason", "invalid_format", "status", "failure")
 		return nil, status.Errorf(codes.InvalidArgument, "Email not valid:%v", err)
 	}
 
@@ -927,7 +948,7 @@ func (s *UserServer) requestResetPassword(ctx context.Context, req *userpb.Reque
 			slog.Warn("forgotten_password", "event", "auth.password_reset.failed", "reason", "no_user", "status", "failure")
 			return nil, status.Error(codes.Unauthenticated, "Invalid email or password")
 		}
-		log.Printf("Database error: %v", err)
+		slog.Error("password_reset_failure", "event", "auth.password_reset.failed", "reason", "db_error", "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "User lookup failed: %v", err)
 
 	}
@@ -961,12 +982,12 @@ func (s *UserServer) requestResetPassword(ctx context.Context, req *userpb.Reque
 		})
 
 		if mailErr != nil {
-			log.Printf("Asynchronous email dispatch failed for %s: %v", email, mailErr)
+			slog.Error("email_dispatch_failed", "event", "user.email.dispatch_failed", "type", "password_reset", "error", mailErr.Error(), "status", "failure")
 		}
 
 	}()
 
-	slog.Info("reset_password_requested", "event", "auth.magic_link.request", "status", "success", "user_id", user.ID.Hex())
+	slog.Info("reset_password_requested", "event", "auth.password_reset.request", "status", "success", "user_id", user.ID.Hex())
 
 	return &userpb.RequestResetPasswordResponse{}, nil
 }
@@ -978,10 +999,12 @@ func (s *UserServer) VerifyResetPassword(ctx context.Context, request *userpb.Ve
 func (s *UserServer) verifyResetPassword(ctx context.Context, request *userpb.VerifyResetPasswordRequest) (*userpb.VerifyResetPasswordResponse, error) {
 	token := strings.TrimPrefix(request.GetResetToken(), "forgotten")
 	if token == "" {
+		slog.Warn("validation_failure", "event", "user.password_reset.validation", "field", "token", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "Password reset token is required")
 	}
 
 	if err := validatePassword(request.GetNewPassword()); err != nil {
+		slog.Warn("validation_failure", "event", "user.password.validation", "field", "new_password", "reason", "weak_password", "status", "failure")
 		return nil, status.Errorf(codes.InvalidArgument, "Invalid password:%v", err)
 	}
 
@@ -998,7 +1021,7 @@ func (s *UserServer) verifyResetPassword(ctx context.Context, request *userpb.Ve
 
 	objectID, err := primitive.ObjectIDFromHex(forgottenPasswordToken.UserId)
 	if err != nil {
-		slog.Error("password_reset_failure", "event", "auth.veripassword_resetfy.failed", "reason", "invalid_user_id", "status", "failure", "error", err.Error())
+		slog.Error("password_reset_failure", "event", "auth.password_reset.failed", "reason", "invalid_user_id", "status", "failure", "error", err.Error())
 		return nil, status.Errorf(codes.Internal, "invalid user id in token: %v", err)
 	}
 
@@ -1039,7 +1062,8 @@ func (s *UserServer) CheckUser(ctx context.Context, req *sharing.CheckUserReques
 
 	count, err := s.dbCollection.CountDocuments(ctx, bson.M{"_id": objectID, "verified": true}, options.Count().SetLimit(1))
 	if err != nil {
-		log.Printf("[user_handler:1042]Mongo couldn't count documents: %v", err)
+		slog.Error("state_unexpected", "event", "user.state.unexpected",
+			"reason", "count_documents_failed", "user_id", userID, "error", err.Error(), "status", "failure")
 		return nil, status.Errorf(codes.Internal, "Internal user DB error: %v", err)
 	}
 

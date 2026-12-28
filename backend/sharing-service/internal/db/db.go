@@ -559,3 +559,79 @@ func (d *DB) RemoveMember(ctx context.Context, callerID, groupID, memberID strin
 
 	return &pb.RemoveMemberResponse{Message: "User removed from the group successfully"}, nil
 }
+
+func (d *DB) ListResourceAccessorNames(ctx context.Context, resourceID string) (*pb.ListResourceAccessorNamesResponse, error) {
+	// Return BOTH group accessors and direct user accessors
+	listResourceAccessorNamesQuery := `
+  MATCH (f:File {id: $resourceID})
+  OPTIONAL MATCH (f)<-[:CAN_ACCESS]-(g:Group)
+  OPTIONAL MATCH (f)<-[:CAN_ACCESS]-(u:User)
+  RETURN f.owner_id AS owner_id,
+    collect(DISTINCT g.name) AS group_names,
+    collect(DISTINCT u.id) AS user_ids`
+
+	session := d.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+	defer session.Close(ctx)
+
+	res, err := session.ExecuteRead(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, listResourceAccessorNamesQuery, map[string]any{"resourceID": resourceID})
+		if err != nil {
+			return nil, err
+		}
+		rec, err := result.Single(ctx)
+		if err != nil {
+			return &pb.ListResourceAccessorsResponse{}, nil
+		}
+
+		ownerID, _ := rec.Get("owner_id")
+		groupNamesRaw, _ := rec.Get("group_names")
+		userIDsRaw, _ := rec.Get("user_ids")
+
+		owner := ""
+		if ownerID != nil {
+			owner = fmt.Sprint(ownerID)
+		}
+
+		var groupNames []string
+		if arr, ok := groupNamesRaw.([]any); ok {
+			for _, item := range arr {
+				if item != nil {
+					groupNames = append(groupNames, fmt.Sprint(item))
+				}
+			}
+		}
+
+		var directUsers []string
+		if arr, ok := userIDsRaw.([]any); ok {
+			for _, item := range arr {
+				if item != nil {
+					directUsers = append(directUsers, fmt.Sprint(item))
+				}
+			}
+		}
+
+		// UserIDs = owner + direct user accessors (deduped)
+		seen := map[string]bool{}
+		var userIDs []string
+		if owner != "" {
+			seen[owner] = true
+			userIDs = append(userIDs, owner)
+		}
+		for _, uid := range directUsers {
+			if uid != "" && !seen[uid] {
+				seen[uid] = true
+				userIDs = append(userIDs, uid)
+			}
+		}
+
+		return &pb.ListResourceAccessorNamesResponse{
+			UserIds:    userIDs,
+			GroupNames: groupNames,
+		}, nil
+	})
+	if err != nil {
+		log.Printf("[ListResourceAccessors] Neo4j error: %v", err)
+		return nil, status.Error(codes.Internal, "failed to list resource accessors")
+	}
+	return res.(*pb.ListResourceAccessorNamesResponse), nil
+}

@@ -15,6 +15,7 @@ service SharingService {
   rpc ListGroupMembers(ListGroupMembersRequest) returns (ListGroupMembersResponse);
   rpc ListUserGroups(ListUserGroupsRequest) returns (ListUserGroupsResponse);
   rpc ListResourceAccessors(ListResourceAccessorsRequest) returns (ListResourceAccessorsResponse);
+  rpc ListResourceAccessorNames(ListResourceAccessorsRequest) returns (ListResourceAccessorNamesResponse);
 }
 
 message GroupMember {
@@ -75,8 +76,8 @@ message RemoveMemberResponse {
 message ShareResourceRequest {
   string owner_id = 1;
   string resource_id = 2;
-  string resource_kind = 3;   // "file" or "folder"
-  string target_kind = 4;     // "group" (user shares later)
+  string resource_kind = 3; // "file" or "folder"
+  string target_kind = 4; // "group" (user shares later)
   string target_id = 5;
   string resource_name = 6;
 }
@@ -92,7 +93,7 @@ message ListAccessibleResourcesRequest {
 message AccessibleResource {
   string id = 1;
   string name = 2;
-  string kind = 3;            // "file" or "folder"
+  string kind = 3; // "file" or "folder"
   string owner_id = 4;
 }
 
@@ -132,4 +133,9 @@ message ListResourceAccessorsRequest {
 message ListResourceAccessorsResponse {
   repeated string user_ids = 1;
   repeated string group_ids = 2;
+}
+
+message ListResourceAccessorNamesResponse {
+  repeated string user_ids = 1;
+  repeated string group_names = 2;
 }

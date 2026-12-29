@@ -208,6 +208,10 @@ func (s *server) ComposedFileMetadata(ctx context.Context, req *pb.ComposedFileM
 	return response, nil
 }
 
+func (s *server) RevokeAccess(ctx context.Context, req *sharingpb.RevokeAccessRequest) (*sharingpb.RevokeAccessResponse, error) {
+	return s.sharingClient.RevokeAccess(ctx, req)
+}
+
 func main() {
 	logger.Init("/app/logs/api-gateway.log")
 

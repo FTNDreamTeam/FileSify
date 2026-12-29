@@ -635,3 +635,63 @@ func (d *DB) ListResourceAccessorNames(ctx context.Context, resourceID string) (
 	}
 	return res.(*pb.ListResourceAccessorNamesResponse), nil
 }
+
+func (d *DB) RevokeAccess(ctx context.Context, resourceID, targetID, callerID string) (*pb.RevokeAccessResponse, error) {
+	query := `
+  	MATCH (c:User {id: $callerID})
+	MATCH (f:File {id: $resourceID})
+	WHERE f.owner_id = c.id
+
+	MATCH (t:User|Group {id: $targetID})-[r:CAN_ACCESS]->(f)
+	WHERE t.id <> c.id AND r.shared_by = c.id
+
+	DELETE r
+	RETURN count(*) AS deletedCount
+  `
+
+	session := d.neo4j.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
+	defer session.Close(ctx)
+
+	_, txErr := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+		result, err := tx.Run(ctx, query, map[string]any{
+			"targetID":   targetID,
+			"resourceID": resourceID,
+			"callerID":   callerID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		recs, err := result.Collect(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(recs) == 0 {
+			return nil, status.Error(codes.NotFound, "Couldn't find permission")
+		}
+
+		rawCount, found := recs[0].Get("deletedCount")
+		if !found {
+			return nil, status.Error(codes.Internal, "deletedCount missing from record")
+		}
+
+		deletedCount, ok := rawCount.(int64)
+		if !ok {
+			return nil, status.Errorf(codes.Internal, "unexpected deletedCount type %T", deletedCount)
+		}
+
+		if deletedCount == 0 {
+			return nil, status.Error(codes.NotFound, "permission not found")
+		}
+
+		return nil, nil
+	})
+	if txErr != nil {
+		if _, ok := status.FromError(txErr); ok {
+			return nil, txErr
+		}
+		log.Printf("[RevokeAccess] Neo4j error: %v", txErr)
+		return nil, status.Error(codes.Internal, "failed to revoke access")
+	}
+
+	return &pb.RevokeAccessResponse{}, nil
+}

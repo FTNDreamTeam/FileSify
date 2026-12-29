@@ -30,6 +30,7 @@ const (
 	SharingService_ListUserGroups_FullMethodName            = "/sharing.SharingService/ListUserGroups"
 	SharingService_ListResourceAccessors_FullMethodName     = "/sharing.SharingService/ListResourceAccessors"
 	SharingService_ListResourceAccessorNames_FullMethodName = "/sharing.SharingService/ListResourceAccessorNames"
+	SharingService_RevokeAccess_FullMethodName              = "/sharing.SharingService/RevokeAccess"
 )
 
 // SharingServiceClient is the client API for SharingService service.
@@ -47,6 +48,7 @@ type SharingServiceClient interface {
 	ListUserGroups(ctx context.Context, in *ListUserGroupsRequest, opts ...grpc.CallOption) (*ListUserGroupsResponse, error)
 	ListResourceAccessors(ctx context.Context, in *ListResourceAccessorsRequest, opts ...grpc.CallOption) (*ListResourceAccessorsResponse, error)
 	ListResourceAccessorNames(ctx context.Context, in *ListResourceAccessorsRequest, opts ...grpc.CallOption) (*ListResourceAccessorNamesResponse, error)
+	RevokeAccess(ctx context.Context, in *RevokeAccessRequest, opts ...grpc.CallOption) (*RevokeAccessResponse, error)
 }
 
 type sharingServiceClient struct {
@@ -167,6 +169,16 @@ func (c *sharingServiceClient) ListResourceAccessorNames(ctx context.Context, in
 	return out, nil
 }
 
+func (c *sharingServiceClient) RevokeAccess(ctx context.Context, in *RevokeAccessRequest, opts ...grpc.CallOption) (*RevokeAccessResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeAccessResponse)
+	err := c.cc.Invoke(ctx, SharingService_RevokeAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SharingServiceServer is the server API for SharingService service.
 // All implementations must embed UnimplementedSharingServiceServer
 // for forward compatibility.
@@ -182,6 +194,7 @@ type SharingServiceServer interface {
 	ListUserGroups(context.Context, *ListUserGroupsRequest) (*ListUserGroupsResponse, error)
 	ListResourceAccessors(context.Context, *ListResourceAccessorsRequest) (*ListResourceAccessorsResponse, error)
 	ListResourceAccessorNames(context.Context, *ListResourceAccessorsRequest) (*ListResourceAccessorNamesResponse, error)
+	RevokeAccess(context.Context, *RevokeAccessRequest) (*RevokeAccessResponse, error)
 	mustEmbedUnimplementedSharingServiceServer()
 }
 
@@ -224,6 +237,9 @@ func (UnimplementedSharingServiceServer) ListResourceAccessors(context.Context, 
 }
 func (UnimplementedSharingServiceServer) ListResourceAccessorNames(context.Context, *ListResourceAccessorsRequest) (*ListResourceAccessorNamesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListResourceAccessorNames not implemented")
+}
+func (UnimplementedSharingServiceServer) RevokeAccess(context.Context, *RevokeAccessRequest) (*RevokeAccessResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeAccess not implemented")
 }
 func (UnimplementedSharingServiceServer) mustEmbedUnimplementedSharingServiceServer() {}
 func (UnimplementedSharingServiceServer) testEmbeddedByValue()                        {}
@@ -444,6 +460,24 @@ func _SharingService_ListResourceAccessorNames_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SharingService_RevokeAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeAccessRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SharingServiceServer).RevokeAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SharingService_RevokeAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SharingServiceServer).RevokeAccess(ctx, req.(*RevokeAccessRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SharingService_ServiceDesc is the grpc.ServiceDesc for SharingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -494,6 +528,10 @@ var SharingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListResourceAccessorNames",
 			Handler:    _SharingService_ListResourceAccessorNames_Handler,
+		},
+		{
+			MethodName: "RevokeAccess",
+			Handler:    _SharingService_RevokeAccess_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -251,3 +251,21 @@ func (s *SharingServer) ListResourceAccessorNames(ctx context.Context, req *pb.L
 
 	return s.database.ListResourceAccessorNames(ctx, req.GetResourceId())
 }
+
+func (s *SharingServer) RemoveViewPermission(ctx context.Context, req *pb.RevokeAccessRequest) (*pb.RevokeAccessResponse, error) {
+	if req.GetFileId() == "" || req.GetTargetId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "file is required")
+	}
+
+	token, err := extractToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	callerID, err := s.authenticate(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.database.RevokeAccess(ctx, req.GetFileId(), req.GetTargetId(), callerID)
+}

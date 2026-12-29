@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"log/slog"
 	"net"
 	"net/http"
 	"sync"
@@ -70,6 +71,7 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 
 		// Check
 		if !limiter.Allow() {
+			slog.Warn("rate_limit_hit", "event", "gateway.rate_limit.hit", "ip", ip, "path", r.URL.Path, "method", r.Method, "status", "failure")
 			http.Error(w, "Too Many Requests - Please slow down.", http.StatusTooManyRequests)
 			return
 		}

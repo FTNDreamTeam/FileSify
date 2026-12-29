@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"strings"
 
 	pb "gen/sharing-service-gen"
@@ -36,10 +36,11 @@ func (s *SharingServer) authenticate(ctx context.Context, token string) (string,
 	}
 	resp, err := s.userClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{Token: token})
 	if err != nil {
-		log.Printf("[authenticate] user-service error: %v", err)
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "user_service_rejected", "endpoint", "authenticate", "error", err.Error(), "status", "failure")
 		return "", status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 	if resp.GetUserId() == "" {
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "empty_user_id", "endpoint", "authenticate", "status", "failure")
 		return "", status.Error(codes.Unauthenticated, "invalid or expired token")
 	}
 	return resp.GetUserId(), nil
@@ -72,9 +73,11 @@ func (s *SharingServer) CreateGroup(ctx context.Context, req *pb.CreateGroupRequ
 	// Validate Name
 	name := strings.TrimSpace(req.GetName())
 	if name == "" {
+		slog.Warn("validation_failure", "event", "sharing.group.validation", "field", "name", "reason", "empty", "user_id", ownerID, "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "Group name cannot be empty")
 	}
 	if len([]rune(name)) > maxGroupNameLen {
+		slog.Warn("validation_failure", "event", "sharing.group.validation", "field", "name", "reason", "too_long", "user_id", ownerID, "status", "failure")
 		return nil, status.Errorf(codes.InvalidArgument, "Group name cannot exceed %d characters", maxGroupNameLen)
 	}
 
@@ -95,6 +98,7 @@ func (s *SharingServer) AddUser(ctx context.Context, req *pb.AddUserRequest) (*p
 	groupId := req.GetGroupId()
 	memberEmail := strings.ToLower(strings.TrimSpace(req.GetUserId()))
 	if groupId == "" || memberEmail == "" {
+		slog.Warn("validation_failure", "event", "sharing.member.validation", "reason", "missing_fields", "user_id", callerId, "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "Group and User email are required")
 	}
 
@@ -155,20 +159,23 @@ func (s *SharingServer) RemoveMember(ctx context.Context, req *pb.RemoveMemberRe
 	groupId := req.GetGroupId()
 	memberEmail := strings.ToLower(strings.TrimSpace(req.GetUserId()))
 	if groupId == "" || memberEmail == "" {
+		slog.Warn("validation_failure", "event", "sharing.member.validation", "reason", "missing_fields", "user_id", callerId, "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "Group and User email are required")
 	}
 
 	lookup, err := s.userClient.GetUserByEmail(ctx, &userpb.GetUserByEmailRequest{Email: memberEmail})
 	if err != nil {
-		log.Printf("[RemoveMember] userClient error: %v", err)
+		slog.Error("state_unexpected", "event", "sharing.state.unexpected", "reason", "user_lookup_failed", "group_id", groupId, "error", err.Error(), "status", "failure")
 		return nil, status.Error(codes.Internal, "Failed to look up user")
 	}
 	if !lookup.GetFound() || lookup.GetId() == "" {
+		slog.Warn("access_denied", "event", "sharing.access.denied", "action", "remove_member", "group_id", groupId, "reason", "user_not_found", "status", "failure")
 		return nil, status.Error(codes.NotFound, "Couldn't find user with that email")
 	}
 	memberId := lookup.GetId()
 
 	if memberId == callerId {
+		slog.Warn("access_denied", "event", "sharing.access.denied", "action", "remove_member", "group_id", groupId, "user_id", callerId, "reason", "cannot_remove_owner", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "Can't remove the owner")
 	}
 
@@ -177,12 +184,15 @@ func (s *SharingServer) RemoveMember(ctx context.Context, req *pb.RemoveMemberRe
 
 func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResourceRequest) (*pb.ShareResourceResponse, error) {
 	if req.GetOwnerId() == "" || req.GetResourceId() == "" || req.GetTargetId() == "" {
+		slog.Warn("validation_failure", "event", "sharing.share.validation", "reason", "missing_fields", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "owner_id, resource_id, and target_id are required")
 	}
 	if req.GetResourceKind() != "file" && req.GetResourceKind() != "folder" {
+		slog.Warn("validation_failure", "event", "sharing.share.validation", "field", "resource_kind", "reason", "invalid_value", "value", req.GetResourceKind(), "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "resource_kind must be 'file' or 'folder'")
 	}
 	if req.GetTargetKind() != "group" && req.GetTargetKind() != "user" {
+		slog.Warn("validation_failure", "event", "sharing.share.validation", "field", "target_kind", "reason", "invalid_value", "value", req.GetTargetKind(), "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "target_kind must be 'group' or 'user'")
 	}
 
@@ -191,6 +201,7 @@ func (s *SharingServer) ShareResource(ctx context.Context, req *pb.ShareResource
 
 func (s *SharingServer) ListAccessibleResources(ctx context.Context, req *pb.ListAccessibleResourcesRequest) (*pb.ListAccessibleResourcesResponse, error) {
 	if req.GetUserId() == "" {
+		slog.Warn("validation_failure", "event", "sharing.validation", "field", "user_id", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "user_id is required")
 	}
 
@@ -199,6 +210,7 @@ func (s *SharingServer) ListAccessibleResources(ctx context.Context, req *pb.Lis
 
 func (s *SharingServer) CheckAccess(ctx context.Context, req *pb.CheckAccessRequest) (*pb.CheckAccessResponse, error) {
 	if req.GetUserId() == "" || req.GetResourceId() == "" {
+		slog.Warn("validation_failure", "event", "sharing.validation", "field", "user_id", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "user_id and resource_id are required")
 	}
 
@@ -207,6 +219,7 @@ func (s *SharingServer) CheckAccess(ctx context.Context, req *pb.CheckAccessRequ
 
 func (s *SharingServer) ListGroupMembers(ctx context.Context, req *pb.ListGroupMembersRequest) (*pb.ListGroupMembersResponse, error) {
 	if req.GetGroupId() == "" {
+		slog.Warn("validation_failure", "event", "sharing.validation", "field", "user_id", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "group_id is required")
 	}
 
@@ -215,6 +228,7 @@ func (s *SharingServer) ListGroupMembers(ctx context.Context, req *pb.ListGroupM
 
 func (s *SharingServer) ListUserGroups(ctx context.Context, req *pb.ListUserGroupsRequest) (*pb.ListUserGroupsResponse, error) {
 	if req.GetUserId() == "" {
+		slog.Warn("validation_failure", "event", "sharing.validation", "field", "user_id", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "user_id is required")
 	}
 
@@ -223,6 +237,7 @@ func (s *SharingServer) ListUserGroups(ctx context.Context, req *pb.ListUserGrou
 
 func (s *SharingServer) ListResourceAccessors(ctx context.Context, req *pb.ListResourceAccessorsRequest) (*pb.ListResourceAccessorsResponse, error) {
 	if req.GetResourceId() == "" {
+		slog.Warn("validation_failure", "event", "sharing.validation", "field", "user_id", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "resource_id is required")
 	}
 

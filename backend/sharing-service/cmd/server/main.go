@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"net"
 	"os/signal"
 	"syscall"
@@ -11,6 +12,7 @@ import (
 	pb "gen/sharing-service-gen"
 	userpb "gen/user-service-gen"
 
+	"github.com/FTNDreamTeam/FileSify/backend/pkg/logger"
 	rpcclient "github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient"
 	tlsutil "github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil"
 
@@ -23,6 +25,7 @@ import (
 )
 
 func main() {
+	logger.Init("/app/logs/sharing-service.log")
 	cfg := config.Load()
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -49,6 +52,7 @@ func main() {
 		CAFile:    cfg.TLSCA,
 	})
 	if err != nil {
+		slog.Error("tls_dial_failed", "event", "tls.backend.failed", "target", cfg.UserServiceTarget, "reason", "client_dial_failed", "error", err.Error(), "status", "failure")
 		log.Fatalf("[startup] user service client: %v", err)
 	}
 	defer userConn.Close()
@@ -64,6 +68,7 @@ func main() {
 	if cfg.EnableTLS {
 		creds, err := tlsutil.GetServerCreds("sharing-service")
 		if err != nil {
+			slog.Error("tls_server_creds_failed", "event", "tls.backend.failed", "target", "sharing-service", "reason", "server_creds_load_failed", "error", err.Error(), "status", "failure")
 			log.Fatalf("[startup] server creds: %v", err)
 		}
 		opts = append(opts, grpc.Creds(creds))

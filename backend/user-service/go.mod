@@ -4,6 +4,8 @@ go 1.27.4
 
 require (
 	gen v0.0.1
+	github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency v0.0.0-00010101000000-000000000000
+	github.com/FTNDreamTeam/FileSify/backend/pkg/logger v0.0.0-00010101000000-000000000000
 	github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient v0.0.1
 	github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil v0.0.0-00010101000000-000000000000
 	github.com/golang-jwt/jwt/v5 v5.3.1
@@ -12,11 +14,9 @@ require (
 	golang.org/x/crypto v0.58.0
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2
 	google.golang.org/grpc v1.85.1
-	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 )
 
 require (
-	github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency v0.0.0-00010101000000-000000000000
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.4 // indirect
@@ -34,6 +34,7 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 )
 
 replace gen => ../gen
@@ -43,3 +44,5 @@ replace github.com/FTNDreamTeam/FileSify/backend/pkg/tlsutil => ../pkg/tlsutil
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/rpcclient => ../pkg/rpcclient
 
 replace github.com/FTNDreamTeam/FileSify/backend/pkg/idempotency => ../pkg/idempotency
+
+replace github.com/FTNDreamTeam/FileSify/backend/pkg/logger => ../pkg/logger

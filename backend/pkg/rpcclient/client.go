@@ -4,7 +4,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 
@@ -43,6 +43,7 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 	if cfg.EnableTLS {
 		tlsCfg, err := loadMTLSConfig(cfg.CertFile, cfg.KeyFile, cfg.CAFile)
 		if err != nil {
+			slog.Error("tls_load_failed", "event", "tls.backend.failed", "target", cfg.Target, "reason", "mtls_config_load_failed", "error", err.Error(), "status", "failure")
 			return nil, fmt.Errorf("Failed to load mTLS config: %w", err)
 		}
 		creds = credentials.NewTLS(tlsCfg)
@@ -115,7 +116,7 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 				return counts.ConsecutiveFailures >= cfg.CBFailureThreshold
 			},
 			OnStateChange: func(name string, from, to gobreaker.State) {
-				log.Printf("circuit breaker %s: %s -> %s\n", name, from, to)
+				slog.Info("circuit_breaker_state_change", "event", "resilience.cb.state_change", "breaker", name, "from", from.String(), "to", to.String())
 			},
 			IsSuccessful: func(err error) bool {
 				if err == nil {
@@ -132,8 +133,7 @@ func NewClient(cfg ClientConfig) (*grpc.ClientConn, error) {
 		opts = append(opts, grpc.WithUnaryInterceptor(BreakerInterceptor(cb)))
 	}
 
-	log.Printf("rpcclient: dialing %s", cfg.Target)
-	fmt.Println("rpcclient fmt-check:", cfg.Target)
+	slog.Info("rpcclient_dialing", "event", "tls.backend.dialing", "target", cfg.Target)
 
 	if cfg.RetryMax > 0 {
 		if cfg.RetryBackoff == 0 {

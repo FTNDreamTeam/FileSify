@@ -6,6 +6,9 @@ services:
       dockerfile: ./backend/api-gateway/Dockerfile
     env_file:
       - ./api-gateway/.env
+    user: "1000:1000"
+    volumes:
+      - ./api-gateway/logs:/app/logs
     ports:
       - "${GATEWAY_PORT}:${GATEWAY_PORT}"
       - "${UI_PORT}:${UI_PORT}"
@@ -107,6 +110,9 @@ services:
     container_name: filesify-storage
     env_file:
       - ./data-storage-service/.env
+    user: "1000:1000"
+    volumes:
+      - ./data-storage-service/logs:/app/logs
     depends_on:
       silo:
         condition: service_healthy
@@ -180,6 +186,9 @@ services:
       dockerfile: ./notification-service/Dockerfile
     env_file:
       - ./notification-service/.env
+    user: "1000:1000"
+    volumes:
+      - ./notification-service/logs:/app/logs
     networks:
       - user-network
       - storage-network
@@ -250,6 +259,9 @@ services:
       dockerfile: ./sharing-service/Dockerfile
     env_file:
       - ./sharing-service/.env
+    user: "1000:1000"
+    volumes:
+      - ./sharing-service/logs:/app/logs
     depends_on:
       neo4j:
         condition: service_healthy

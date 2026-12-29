@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -27,12 +28,14 @@ func (h *FileDownloadHandler) handleDownload(w http.ResponseWriter, r *http.Requ
 		token = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	}
 	if token == "" {
+		slog.Warn("validation_failure", "event", "gateway.download.validation", "field", "authorization", "reason", "missing", "status", "failure")
 		http.Error(w, "Missing authorization token", http.StatusUnauthorized)
 		return
 	}
 
 	path := r.URL.Query().Get("path")
 	if path == "" {
+		slog.Warn("validation_failure", "event", "gateway.download.validation", "field", "path", "reason", "missing", "status", "failure")
 		http.Error(w, "Missing 'path' query parameter", http.StatusBadRequest)
 		return
 	}
@@ -45,9 +48,11 @@ func (h *FileDownloadHandler) handleDownload(w http.ResponseWriter, r *http.Requ
 		Preview: preview,
 	}); err != nil {
 		if errors.Is(err, service.ErrPreviewNotSupported) {
+			slog.Warn("validation_failure", "event", "gateway.download.validation", "field", "preview", "reason", "unsupported_mime", "status", "failure")
 			http.Error(w, "Preview not available for this file type", http.StatusUnsupportedMediaType)
 			return
 		}
+		slog.Error("state_unexpected", "event", "gateway.state.unexpected", "reason", "download_failed", "error", err.Error(), "status", "failure")
 		http.Error(w, "Download failed", http.StatusBadGateway)
 	}
 }

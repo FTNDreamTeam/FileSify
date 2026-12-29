@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -34,18 +34,20 @@ func NewNotificationService(r *repo.NotificationRepo, uc userpb.UserServiceClien
 
 func (s *NotificationService) ListNotifications(ctx context.Context, token string) ([]*notificationpb.Notification, error) {
 	if token == "" {
+		slog.Warn("validation_failure", "event", "notification.list.validation", "field", "token", "reason", "empty", "status", "failure")
 		return nil, ErrTokenRequired
 	}
 
 	// Validate JWT with User Service
 	valResp, err := s.userClient.ValidateToken(ctx, &userpb.ValidateTokenRequest{Token: token})
 	if err != nil {
-		log.Printf("User Service rejected token: %v", err)
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "user_service_rejected", "endpoint", "ListNotifications", "status", "failure")
 		return nil, ErrInvalidToken
 	}
 
 	userID := valResp.GetUserId()
 	if userID == "" {
+		slog.Warn("token_invalid", "event", "auth.token.invalid", "reason", "empty_user_id", "endpoint", "ListNotifications", "status", "failure")
 		return nil, ErrInvalidToken
 	}
 
@@ -59,9 +61,11 @@ func (s *NotificationService) ListNotifications(ctx context.Context, token strin
 func (s *NotificationService) CreateNotification(ctx context.Context, req *notificationpb.CreateNotificationRequest) (*notificationpb.CreateNotificationResponse, error) {
 	// Validation — service owns it (handler is a passthrough)
 	if req.GetRecipientUserId() == "" {
+		slog.Warn("validation_failure", "event", "notification.create.validation", "field", "recipient_user_id", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "recipient_user_id is required")
 	}
 	if req.GetKind() == notificationpb.NotificationKind_KIND_UNKNOWN {
+		slog.Warn("validation_failure", "event", "notification.create.validation", "field", "kind", "reason", "empty", "status", "failure")
 		return nil, status.Error(codes.InvalidArgument, "kind is required")
 	}
 
@@ -71,6 +75,7 @@ func (s *NotificationService) CreateNotification(ctx context.Context, req *notif
 	// Build content from kind-based template
 	ntype, title, body, resourceType := buildNotificationContent(req, actorDisplay)
 	if ntype == "" {
+		slog.Warn("validation_failure", "event", "notification.create.validation", "field", "kind", "reason", "unsupported_value", "value", req.GetKind().String(), "status", "failure")
 		return nil, status.Errorf(codes.InvalidArgument, "unsupported notification kind: %v", req.GetKind())
 	}
 
@@ -101,7 +106,7 @@ func (s *NotificationService) resolveActorDisplay(ctx context.Context, actorID s
 
 	lookup, err := s.userClient.GetUserByID(ctx, &userpb.GetUserByIDRequest{UserId: actorID})
 	if err != nil || !lookup.GetFound() {
-		log.Printf("[notif] resolveActorDisplay failed for %s: %v", actorID, err)
+		slog.Warn("resolve_actor_display_failed", "event", "notification.actor_lookup.failed", "actor_id", actorID, "error", err)
 		return actorID
 	}
 

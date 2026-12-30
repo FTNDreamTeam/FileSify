@@ -643,7 +643,7 @@ func (d *DB) RevokeAccess(ctx context.Context, resourceID, targetID, callerID st
 	WHERE f.owner_id = c.id
 
 	MATCH (t:User|Group {id: $targetID})-[r:CAN_ACCESS]->(f)
-	WHERE t.id <> c.id AND r.shared_by = c.id
+	WHERE t.id <> $callerID
 
 	DELETE r
 	RETURN count(*) AS deletedCount

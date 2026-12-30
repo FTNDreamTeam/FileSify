@@ -207,6 +207,9 @@ func (s *server) ComposedFileMetadata(ctx context.Context, req *pb.ComposedFileM
 	response.Accessors.Targets = make([]*pb.Target, 0)
 	accessorIDs, err := s.sharingClient.ListResourceAccessors(ctx, sharingRequest)
 	for i, id := range sharingResponse.UserIds {
+		if id == response.GetMetadata().GetUserId() {
+			continue
+		}
 		name := response.Accessors.UserNames[i]
 		kind := "user"
 		response.Accessors.Targets = append(response.Accessors.Targets, &pb.Target{Id: id, Name: name, Kind: kind})

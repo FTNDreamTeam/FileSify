@@ -1115,8 +1115,8 @@ func (s *UserServer) GetUserByEmail(ctx context.Context, req *userpb.GetUserByEm
 
 func (s *UserServer) ListUsernamesByIds(ctx context.Context, req *userpb.ListUsernamesByIdsRequest) (*userpb.ListUsernamesByIdsResponse, error) {
 	if len(req.GetUserIds()) < 1 {
-		log.Printf("[user_handler:1094] No ids in request")
-		return nil, status.Errorf(codes.InvalidArgument, "No users in request")
+		slog.Error("invalid argument, no ids found in request", "internal.error", "request.error")
+		return nil, status.Errorf(codes.InvalidArgument, "Couldn't find users")
 	}
 
 	objectIDs := make([]primitive.ObjectID, 0, len(req.GetUserIds()))

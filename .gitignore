@@ -33,6 +33,7 @@ go.work.sum
 .idea/
 .vscode/
 backend/user-service/logs/
+logs/
 
 # Certs
 *.key

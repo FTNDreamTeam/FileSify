@@ -385,6 +385,7 @@ section{scroll-margin-top:84px}
 .file-card{
     background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;
 }
+.shared-by-me-card{overflow:visible}
 .file-header{
     display:flex;align-items:center;justify-content:space-between;
     padding:1rem 1.25rem;border-bottom:1px solid var(--line);

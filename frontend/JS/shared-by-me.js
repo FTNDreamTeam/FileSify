@@ -278,34 +278,48 @@
         const td = document.createElement('td');
         td.className = 'file-actions';
 
-        const template = document.getElementById('revokeAccessButtonTemplate');
-        const templateButton = template && template.content.firstElementChild;
+        const template = document.getElementById('revokeAccessDropdownTemplate');
+        const templateDropdown = template && template.content.firstElementChild;
         const targets = (Array.isArray(item.targets) ? item.targets : [])
             .filter(target => target && target.id);
 
-        if (!templateButton || !item.id || targets.length === 0) {
+        if (!templateDropdown || !item.id || targets.length === 0) {
             td.textContent = '—';
             td.title = 'Recipient IDs are required for revocation';
             return td;
         }
 
+        const dropdown = templateDropdown.cloneNode(true);
+        const toggle = dropdown.querySelector('[data-bs-toggle="dropdown"]');
+        const menu = dropdown.querySelector('.dropdown-menu');
+        const resourceLabel = item.name || 'resource';
+        const actionsLabel = `Actions for ${resourceLabel}`;
+
+        toggle.setAttribute('aria-label', actionsLabel);
+        toggle.title = actionsLabel;
+        menu.setAttribute('aria-label', `Access revocation for ${resourceLabel}`);
+
         for (const target of targets) {
             const targetName = target.name || 'recipient';
-            const button = templateButton.cloneNode(true);
-            const label = `Revoke ${targetName}`;
+            const label = `Revoke access for ${targetName}`;
+            const listItem = document.createElement('li');
+            const button = document.createElement('button');
 
+            button.type = 'button';
+            button.className = 'dropdown-item text-danger revoke-access-button';
             button.dataset.resourceId = item.id;
             button.dataset.targetId = target.id;
             button.dataset.targetLabel = targetName;
             button.setAttribute('aria-label', label);
             button.title = label;
 
-            // Keep the template's icon, but use a text node for the recipient
-            // name so API data is never injected as HTML.
-            const icon = button.querySelector('i');
-            button.textContent = '';
-            if (icon) button.appendChild(icon);
-            button.appendChild(document.createTextNode(` ${label}`));
+            // Use a text node for the recipient name so API data is never
+            // injected as HTML.
+            const icon = document.createElement('i');
+            icon.className = 'bi bi-person-x me-2';
+            icon.setAttribute('aria-hidden', 'true');
+            button.appendChild(icon);
+            button.appendChild(document.createTextNode(label));
 
             button.addEventListener('click', async () => {
                 button.disabled = true;
@@ -317,9 +331,11 @@
                     button.disabled = false;
                 }
             });
-            td.appendChild(button);
+            listItem.appendChild(button);
+            menu.appendChild(listItem);
         }
 
+        td.appendChild(dropdown);
         return td;
     }
 

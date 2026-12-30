@@ -119,7 +119,7 @@
             </button>
         </div>
 
-        <div class="file-card">
+        <div class="file-card shared-by-me-card">
             <div class="file-header">
                 <div>
                     <h6 class="mt-1 mb-0">Shared resources</h6>
@@ -146,19 +146,23 @@
     </main>
 </div>
 
-<!-- Clone this button into a row's actions cell and populate its data attributes. -->
-<template id="revokeAccessButtonTemplate">
-    <button
-        type="button"
-        class="btn btn-sm btn-outline-danger rounded-pill revoke-access-button"
-        data-resource-id=""
-        data-target-id=""
-        data-target-label=""
-        aria-label="Revoke access"
-        title="Revoke access">
-        <i class="bi bi-person-x me-1"></i>
-        Revoke access
-    </button>
+<!-- Clone this dropdown into a row's actions cell and populate its menu items. -->
+<template id="revokeAccessDropdownTemplate">
+    <div class="dropdown">
+        <button
+            type="button"
+            class="btn btn-sm btn-outline-brand rounded-pill dropdown-toggle"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            aria-label="Actions">
+            <i class="bi bi-three-dots me-1"></i>
+            Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 mt-2" aria-label="Access revocation actions">
+            <li><h6 class="dropdown-header">Revoke access</h6></li>
+            <li><hr class="dropdown-divider"></li>
+        </ul>
+    </div>
 </template>
 
 <dialog class="dialog" id="logoutDialog" aria-labelledby="logoutDialogTitle">

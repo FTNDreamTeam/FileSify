@@ -204,6 +204,19 @@ func (s *server) ComposedFileMetadata(ctx context.Context, req *pb.ComposedFileM
 	response.Accessors.UserNames = userResponse.GetUsernames()
 	response.Accessors.GroupNames = make([]string, 0)
 	response.Accessors.GroupNames = sharingResponse.GroupNames
+	response.Accessors.Targets = make([]*pb.Target, 0)
+	accessorIDs, err := s.sharingClient.ListResourceAccessors(ctx, sharingRequest)
+	for i, id := range sharingResponse.UserIds {
+		name := response.Accessors.UserNames[i]
+		kind := "user"
+		response.Accessors.Targets = append(response.Accessors.Targets, &pb.Target{Id: id, Name: name, Kind: kind})
+	}
+
+	for i, id := range accessorIDs.GroupIds {
+		name := response.Accessors.GroupNames[i]
+		kind := "group"
+		response.Accessors.Targets = append(response.Accessors.Targets, &pb.Target{Id: id, Name: name, Kind: kind})
+	}
 
 	return response, nil
 }

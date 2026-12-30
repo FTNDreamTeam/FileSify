@@ -126,6 +126,7 @@ type AccessorNames struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserNames     []string               `protobuf:"bytes,1,rep,name=user_names,json=userNames,proto3" json:"user_names,omitempty"`
 	GroupNames    []string               `protobuf:"bytes,2,rep,name=group_names,json=groupNames,proto3" json:"group_names,omitempty"`
+	Targets       []*Target              `protobuf:"bytes,3,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,6 +175,73 @@ func (x *AccessorNames) GetGroupNames() []string {
 	return nil
 }
 
+func (x *AccessorNames) GetTargets() []*Target {
+	if x != nil {
+		return x.Targets
+	}
+	return nil
+}
+
+type Target struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Target) Reset() {
+	*x = Target{}
+	mi := &file_gateway_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Target) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Target) ProtoMessage() {}
+
+func (x *Target) ProtoReflect() protoreflect.Message {
+	mi := &file_gateway_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Target.ProtoReflect.Descriptor instead.
+func (*Target) Descriptor() ([]byte, []int) {
+	return file_gateway_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Target) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Target) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Target) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 var File_gateway_proto protoreflect.FileDescriptor
 
 const file_gateway_proto_rawDesc = "" +
@@ -184,12 +252,17 @@ const file_gateway_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\x8d\x01\n" +
 	"\x1cComposedFileMetadataResponse\x124\n" +
 	"\bmetadata\x18\x01 \x01(\v2\x18.storage.v1.FileMetaDataR\bmetadata\x127\n" +
-	"\taccessors\x18\x02 \x01(\v2\x19.gateway.v1.AccessorNamesR\taccessors\"O\n" +
+	"\taccessors\x18\x02 \x01(\v2\x19.gateway.v1.AccessorNamesR\taccessors\"}\n" +
 	"\rAccessorNames\x12\x1d\n" +
 	"\n" +
 	"user_names\x18\x01 \x03(\tR\tuserNames\x12\x1f\n" +
 	"\vgroup_names\x18\x02 \x03(\tR\n" +
-	"groupNames2\x9e\x1c\n" +
+	"groupNames\x12,\n" +
+	"\atargets\x18\x03 \x03(\v2\x12.gateway.v1.TargetR\atargets\"@\n" +
+	"\x06Target\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind2\x9e\x1c\n" +
 	"\x0eGatewayService\x12u\n" +
 	"\fRegisterUser\x12$.user_service.v1.RegisterUserRequest\x1a%.user_service.v1.RegisterUserResponse\"\x18\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/api/register\x12i\n" +
 	"\tLoginUser\x12!.user_service.v1.LoginUserRequest\x1a\".user_service.v1.LoginUserResponse\"\x15\x82\xd3\xe4\x93\x02\x0f:\x01*\"\n" +
@@ -237,133 +310,135 @@ func file_gateway_proto_rawDescGZIP() []byte {
 	return file_gateway_proto_rawDescData
 }
 
-var file_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_gateway_proto_goTypes = []any{
 	(*ComposedFileMetadataRequest)(nil),                        // 0: gateway.v1.ComposedFileMetadataRequest
 	(*ComposedFileMetadataResponse)(nil),                       // 1: gateway.v1.ComposedFileMetadataResponse
 	(*AccessorNames)(nil),                                      // 2: gateway.v1.AccessorNames
-	(*data_storage_service_gen.FileMetaData)(nil),              // 3: storage.v1.FileMetaData
-	(*user_service_gen.RegisterUserRequest)(nil),               // 4: user_service.v1.RegisterUserRequest
-	(*user_service_gen.LoginUserRequest)(nil),                  // 5: user_service.v1.LoginUserRequest
-	(*user_service_gen.VerifyAccountRequest)(nil),              // 6: user_service.v1.VerifyAccountRequest
-	(*user_service_gen.RequestMagicLinkRequest)(nil),           // 7: user_service.v1.RequestMagicLinkRequest
-	(*user_service_gen.VerifyMagicLinkRequest)(nil),            // 8: user_service.v1.VerifyMagicLinkRequest
-	(*user_service_gen.ChangePasswordRequest)(nil),             // 9: user_service.v1.ChangePasswordRequest
-	(*user_service_gen.Verify2FARequest)(nil),                  // 10: user_service.v1.Verify2FARequest
-	(*data_storage_service_gen.CreateFolderRequest)(nil),       // 11: storage.v1.CreateFolderRequest
-	(*data_storage_service_gen.ListFilesRequest)(nil),          // 12: storage.v1.ListFilesRequest
-	(*data_storage_service_gen.RenameFolderRequest)(nil),       // 13: storage.v1.RenameFolderRequest
-	(*data_storage_service_gen.RenameFileRequest)(nil),         // 14: storage.v1.RenameFileRequest
-	(*notification_service_gen.ListNotificationsRequest)(nil),  // 15: notification.v1.ListNotificationsRequest
-	(*user_service_gen.ListExpansionReqRequest)(nil),           // 16: user_service.v1.ListExpansionReqRequest
-	(*user_service_gen.CreateExpansionReqRequest)(nil),         // 17: user_service.v1.CreateExpansionReqRequest
-	(*user_service_gen.HandleExpansionReqRequest)(nil),         // 18: user_service.v1.HandleExpansionReqRequest
-	(*user_service_gen.ListUsersRequest)(nil),                  // 19: user_service.v1.ListUsersRequest
-	(*user_service_gen.RequestResetPasswordRequest)(nil),       // 20: user_service.v1.RequestResetPasswordRequest
-	(*user_service_gen.VerifyResetPasswordRequest)(nil),        // 21: user_service.v1.VerifyResetPasswordRequest
-	(*data_storage_service_gen.GetFileMetadataRequest)(nil),    // 22: storage.v1.GetFileMetadataRequest
-	(*data_storage_service_gen.SearchRequest)(nil),             // 23: storage.v1.SearchRequest
-	(*sharing_service_gen.CreateGroupRequest)(nil),             // 24: sharing.CreateGroupRequest
-	(*sharing_service_gen.AddUserRequest)(nil),                 // 25: sharing.AddUserRequest
-	(*sharing_service_gen.ListGroupsRequest)(nil),              // 26: sharing.ListGroupsRequest
-	(*sharing_service_gen.RemoveMemberRequest)(nil),            // 27: sharing.RemoveMemberRequest
-	(*data_storage_service_gen.ListSharedWithMeRequest)(nil),   // 28: storage.v1.ListSharedWithMeRequest
-	(*data_storage_service_gen.ShareFileRequest)(nil),          // 29: storage.v1.ShareFileRequest
-	(*data_storage_service_gen.ShareFolderRequest)(nil),        // 30: storage.v1.ShareFolderRequest
-	(*sharing_service_gen.RevokeAccessRequest)(nil),            // 31: sharing.RevokeAccessRequest
-	(*user_service_gen.RegisterUserResponse)(nil),              // 32: user_service.v1.RegisterUserResponse
-	(*user_service_gen.LoginUserResponse)(nil),                 // 33: user_service.v1.LoginUserResponse
-	(*user_service_gen.VerifyAccountResponse)(nil),             // 34: user_service.v1.VerifyAccountResponse
-	(*user_service_gen.RequestMagicLinkResponse)(nil),          // 35: user_service.v1.RequestMagicLinkResponse
-	(*user_service_gen.ChangePasswordResponse)(nil),            // 36: user_service.v1.ChangePasswordResponse
-	(*user_service_gen.Verify2FAResponse)(nil),                 // 37: user_service.v1.Verify2FAResponse
-	(*data_storage_service_gen.CreateFolderResponse)(nil),      // 38: storage.v1.CreateFolderResponse
-	(*data_storage_service_gen.ListFilesResponse)(nil),         // 39: storage.v1.ListFilesResponse
-	(*data_storage_service_gen.RenameFolderResponse)(nil),      // 40: storage.v1.RenameFolderResponse
-	(*data_storage_service_gen.RenameFileResponse)(nil),        // 41: storage.v1.RenameFileResponse
-	(*notification_service_gen.ListNotificationsResponse)(nil), // 42: notification.v1.ListNotificationsResponse
-	(*user_service_gen.ListExpansionReqResponse)(nil),          // 43: user_service.v1.ListExpansionReqResponse
-	(*user_service_gen.CreateExpansionReqResponse)(nil),        // 44: user_service.v1.CreateExpansionReqResponse
-	(*user_service_gen.HandleExpansionReqResponse)(nil),        // 45: user_service.v1.HandleExpansionReqResponse
-	(*user_service_gen.ListUsersResponse)(nil),                 // 46: user_service.v1.ListUsersResponse
-	(*user_service_gen.RequestResetPasswordResponse)(nil),      // 47: user_service.v1.RequestResetPasswordResponse
-	(*user_service_gen.VerifyResetPasswordResponse)(nil),       // 48: user_service.v1.VerifyResetPasswordResponse
-	(*data_storage_service_gen.SearchResponse)(nil),            // 49: storage.v1.SearchResponse
-	(*sharing_service_gen.CreateGroupResponse)(nil),            // 50: sharing.CreateGroupResponse
-	(*sharing_service_gen.AddUserResponse)(nil),                // 51: sharing.AddUserResponse
-	(*sharing_service_gen.ListGroupsResponse)(nil),             // 52: sharing.ListGroupsResponse
-	(*sharing_service_gen.RemoveMemberResponse)(nil),           // 53: sharing.RemoveMemberResponse
-	(*data_storage_service_gen.ListSharedWithMeResponse)(nil),  // 54: storage.v1.ListSharedWithMeResponse
-	(*data_storage_service_gen.ShareFileResponse)(nil),         // 55: storage.v1.ShareFileResponse
-	(*data_storage_service_gen.ShareFolderResponse)(nil),       // 56: storage.v1.ShareFolderResponse
-	(*sharing_service_gen.RevokeAccessResponse)(nil),           // 57: sharing.RevokeAccessResponse
+	(*Target)(nil),                                             // 3: gateway.v1.Target
+	(*data_storage_service_gen.FileMetaData)(nil),              // 4: storage.v1.FileMetaData
+	(*user_service_gen.RegisterUserRequest)(nil),               // 5: user_service.v1.RegisterUserRequest
+	(*user_service_gen.LoginUserRequest)(nil),                  // 6: user_service.v1.LoginUserRequest
+	(*user_service_gen.VerifyAccountRequest)(nil),              // 7: user_service.v1.VerifyAccountRequest
+	(*user_service_gen.RequestMagicLinkRequest)(nil),           // 8: user_service.v1.RequestMagicLinkRequest
+	(*user_service_gen.VerifyMagicLinkRequest)(nil),            // 9: user_service.v1.VerifyMagicLinkRequest
+	(*user_service_gen.ChangePasswordRequest)(nil),             // 10: user_service.v1.ChangePasswordRequest
+	(*user_service_gen.Verify2FARequest)(nil),                  // 11: user_service.v1.Verify2FARequest
+	(*data_storage_service_gen.CreateFolderRequest)(nil),       // 12: storage.v1.CreateFolderRequest
+	(*data_storage_service_gen.ListFilesRequest)(nil),          // 13: storage.v1.ListFilesRequest
+	(*data_storage_service_gen.RenameFolderRequest)(nil),       // 14: storage.v1.RenameFolderRequest
+	(*data_storage_service_gen.RenameFileRequest)(nil),         // 15: storage.v1.RenameFileRequest
+	(*notification_service_gen.ListNotificationsRequest)(nil),  // 16: notification.v1.ListNotificationsRequest
+	(*user_service_gen.ListExpansionReqRequest)(nil),           // 17: user_service.v1.ListExpansionReqRequest
+	(*user_service_gen.CreateExpansionReqRequest)(nil),         // 18: user_service.v1.CreateExpansionReqRequest
+	(*user_service_gen.HandleExpansionReqRequest)(nil),         // 19: user_service.v1.HandleExpansionReqRequest
+	(*user_service_gen.ListUsersRequest)(nil),                  // 20: user_service.v1.ListUsersRequest
+	(*user_service_gen.RequestResetPasswordRequest)(nil),       // 21: user_service.v1.RequestResetPasswordRequest
+	(*user_service_gen.VerifyResetPasswordRequest)(nil),        // 22: user_service.v1.VerifyResetPasswordRequest
+	(*data_storage_service_gen.GetFileMetadataRequest)(nil),    // 23: storage.v1.GetFileMetadataRequest
+	(*data_storage_service_gen.SearchRequest)(nil),             // 24: storage.v1.SearchRequest
+	(*sharing_service_gen.CreateGroupRequest)(nil),             // 25: sharing.CreateGroupRequest
+	(*sharing_service_gen.AddUserRequest)(nil),                 // 26: sharing.AddUserRequest
+	(*sharing_service_gen.ListGroupsRequest)(nil),              // 27: sharing.ListGroupsRequest
+	(*sharing_service_gen.RemoveMemberRequest)(nil),            // 28: sharing.RemoveMemberRequest
+	(*data_storage_service_gen.ListSharedWithMeRequest)(nil),   // 29: storage.v1.ListSharedWithMeRequest
+	(*data_storage_service_gen.ShareFileRequest)(nil),          // 30: storage.v1.ShareFileRequest
+	(*data_storage_service_gen.ShareFolderRequest)(nil),        // 31: storage.v1.ShareFolderRequest
+	(*sharing_service_gen.RevokeAccessRequest)(nil),            // 32: sharing.RevokeAccessRequest
+	(*user_service_gen.RegisterUserResponse)(nil),              // 33: user_service.v1.RegisterUserResponse
+	(*user_service_gen.LoginUserResponse)(nil),                 // 34: user_service.v1.LoginUserResponse
+	(*user_service_gen.VerifyAccountResponse)(nil),             // 35: user_service.v1.VerifyAccountResponse
+	(*user_service_gen.RequestMagicLinkResponse)(nil),          // 36: user_service.v1.RequestMagicLinkResponse
+	(*user_service_gen.ChangePasswordResponse)(nil),            // 37: user_service.v1.ChangePasswordResponse
+	(*user_service_gen.Verify2FAResponse)(nil),                 // 38: user_service.v1.Verify2FAResponse
+	(*data_storage_service_gen.CreateFolderResponse)(nil),      // 39: storage.v1.CreateFolderResponse
+	(*data_storage_service_gen.ListFilesResponse)(nil),         // 40: storage.v1.ListFilesResponse
+	(*data_storage_service_gen.RenameFolderResponse)(nil),      // 41: storage.v1.RenameFolderResponse
+	(*data_storage_service_gen.RenameFileResponse)(nil),        // 42: storage.v1.RenameFileResponse
+	(*notification_service_gen.ListNotificationsResponse)(nil), // 43: notification.v1.ListNotificationsResponse
+	(*user_service_gen.ListExpansionReqResponse)(nil),          // 44: user_service.v1.ListExpansionReqResponse
+	(*user_service_gen.CreateExpansionReqResponse)(nil),        // 45: user_service.v1.CreateExpansionReqResponse
+	(*user_service_gen.HandleExpansionReqResponse)(nil),        // 46: user_service.v1.HandleExpansionReqResponse
+	(*user_service_gen.ListUsersResponse)(nil),                 // 47: user_service.v1.ListUsersResponse
+	(*user_service_gen.RequestResetPasswordResponse)(nil),      // 48: user_service.v1.RequestResetPasswordResponse
+	(*user_service_gen.VerifyResetPasswordResponse)(nil),       // 49: user_service.v1.VerifyResetPasswordResponse
+	(*data_storage_service_gen.SearchResponse)(nil),            // 50: storage.v1.SearchResponse
+	(*sharing_service_gen.CreateGroupResponse)(nil),            // 51: sharing.CreateGroupResponse
+	(*sharing_service_gen.AddUserResponse)(nil),                // 52: sharing.AddUserResponse
+	(*sharing_service_gen.ListGroupsResponse)(nil),             // 53: sharing.ListGroupsResponse
+	(*sharing_service_gen.RemoveMemberResponse)(nil),           // 54: sharing.RemoveMemberResponse
+	(*data_storage_service_gen.ListSharedWithMeResponse)(nil),  // 55: storage.v1.ListSharedWithMeResponse
+	(*data_storage_service_gen.ShareFileResponse)(nil),         // 56: storage.v1.ShareFileResponse
+	(*data_storage_service_gen.ShareFolderResponse)(nil),       // 57: storage.v1.ShareFolderResponse
+	(*sharing_service_gen.RevokeAccessResponse)(nil),           // 58: sharing.RevokeAccessResponse
 }
 var file_gateway_proto_depIdxs = []int32{
-	3,  // 0: gateway.v1.ComposedFileMetadataResponse.metadata:type_name -> storage.v1.FileMetaData
+	4,  // 0: gateway.v1.ComposedFileMetadataResponse.metadata:type_name -> storage.v1.FileMetaData
 	2,  // 1: gateway.v1.ComposedFileMetadataResponse.accessors:type_name -> gateway.v1.AccessorNames
-	4,  // 2: gateway.v1.GatewayService.RegisterUser:input_type -> user_service.v1.RegisterUserRequest
-	5,  // 3: gateway.v1.GatewayService.LoginUser:input_type -> user_service.v1.LoginUserRequest
-	6,  // 4: gateway.v1.GatewayService.VerifyAccount:input_type -> user_service.v1.VerifyAccountRequest
-	7,  // 5: gateway.v1.GatewayService.RequestMagicLink:input_type -> user_service.v1.RequestMagicLinkRequest
-	8,  // 6: gateway.v1.GatewayService.VerifyMagicLink:input_type -> user_service.v1.VerifyMagicLinkRequest
-	9,  // 7: gateway.v1.GatewayService.ChangePassword:input_type -> user_service.v1.ChangePasswordRequest
-	10, // 8: gateway.v1.GatewayService.Verify2FA:input_type -> user_service.v1.Verify2FARequest
-	11, // 9: gateway.v1.GatewayService.CreateFolder:input_type -> storage.v1.CreateFolderRequest
-	12, // 10: gateway.v1.GatewayService.ListFiles:input_type -> storage.v1.ListFilesRequest
-	13, // 11: gateway.v1.GatewayService.RenameFolder:input_type -> storage.v1.RenameFolderRequest
-	14, // 12: gateway.v1.GatewayService.RenameFile:input_type -> storage.v1.RenameFileRequest
-	15, // 13: gateway.v1.GatewayService.ListNotifications:input_type -> notification.v1.ListNotificationsRequest
-	16, // 14: gateway.v1.GatewayService.ListExpansionReq:input_type -> user_service.v1.ListExpansionReqRequest
-	17, // 15: gateway.v1.GatewayService.CreateExpansionReq:input_type -> user_service.v1.CreateExpansionReqRequest
-	18, // 16: gateway.v1.GatewayService.HandleExpansionReq:input_type -> user_service.v1.HandleExpansionReqRequest
-	19, // 17: gateway.v1.GatewayService.ListUsers:input_type -> user_service.v1.ListUsersRequest
-	20, // 18: gateway.v1.GatewayService.RequestResetPassword:input_type -> user_service.v1.RequestResetPasswordRequest
-	21, // 19: gateway.v1.GatewayService.VerifyResetPassword:input_type -> user_service.v1.VerifyResetPasswordRequest
-	22, // 20: gateway.v1.GatewayService.GetFileMetadata:input_type -> storage.v1.GetFileMetadataRequest
-	23, // 21: gateway.v1.GatewayService.Search:input_type -> storage.v1.SearchRequest
-	24, // 22: gateway.v1.GatewayService.CreateGroup:input_type -> sharing.CreateGroupRequest
-	25, // 23: gateway.v1.GatewayService.AddUser:input_type -> sharing.AddUserRequest
-	26, // 24: gateway.v1.GatewayService.ListGroups:input_type -> sharing.ListGroupsRequest
-	27, // 25: gateway.v1.GatewayService.RemoveMember:input_type -> sharing.RemoveMemberRequest
-	28, // 26: gateway.v1.GatewayService.ListSharedWithMe:input_type -> storage.v1.ListSharedWithMeRequest
-	29, // 27: gateway.v1.GatewayService.ShareFile:input_type -> storage.v1.ShareFileRequest
-	30, // 28: gateway.v1.GatewayService.ShareFolder:input_type -> storage.v1.ShareFolderRequest
-	0,  // 29: gateway.v1.GatewayService.ComposedFileMetadata:input_type -> gateway.v1.ComposedFileMetadataRequest
-	31, // 30: gateway.v1.GatewayService.RevokeAccess:input_type -> sharing.RevokeAccessRequest
-	32, // 31: gateway.v1.GatewayService.RegisterUser:output_type -> user_service.v1.RegisterUserResponse
-	33, // 32: gateway.v1.GatewayService.LoginUser:output_type -> user_service.v1.LoginUserResponse
-	34, // 33: gateway.v1.GatewayService.VerifyAccount:output_type -> user_service.v1.VerifyAccountResponse
-	35, // 34: gateway.v1.GatewayService.RequestMagicLink:output_type -> user_service.v1.RequestMagicLinkResponse
-	33, // 35: gateway.v1.GatewayService.VerifyMagicLink:output_type -> user_service.v1.LoginUserResponse
-	36, // 36: gateway.v1.GatewayService.ChangePassword:output_type -> user_service.v1.ChangePasswordResponse
-	37, // 37: gateway.v1.GatewayService.Verify2FA:output_type -> user_service.v1.Verify2FAResponse
-	38, // 38: gateway.v1.GatewayService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
-	39, // 39: gateway.v1.GatewayService.ListFiles:output_type -> storage.v1.ListFilesResponse
-	40, // 40: gateway.v1.GatewayService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
-	41, // 41: gateway.v1.GatewayService.RenameFile:output_type -> storage.v1.RenameFileResponse
-	42, // 42: gateway.v1.GatewayService.ListNotifications:output_type -> notification.v1.ListNotificationsResponse
-	43, // 43: gateway.v1.GatewayService.ListExpansionReq:output_type -> user_service.v1.ListExpansionReqResponse
-	44, // 44: gateway.v1.GatewayService.CreateExpansionReq:output_type -> user_service.v1.CreateExpansionReqResponse
-	45, // 45: gateway.v1.GatewayService.HandleExpansionReq:output_type -> user_service.v1.HandleExpansionReqResponse
-	46, // 46: gateway.v1.GatewayService.ListUsers:output_type -> user_service.v1.ListUsersResponse
-	47, // 47: gateway.v1.GatewayService.RequestResetPassword:output_type -> user_service.v1.RequestResetPasswordResponse
-	48, // 48: gateway.v1.GatewayService.VerifyResetPassword:output_type -> user_service.v1.VerifyResetPasswordResponse
-	3,  // 49: gateway.v1.GatewayService.GetFileMetadata:output_type -> storage.v1.FileMetaData
-	49, // 50: gateway.v1.GatewayService.Search:output_type -> storage.v1.SearchResponse
-	50, // 51: gateway.v1.GatewayService.CreateGroup:output_type -> sharing.CreateGroupResponse
-	51, // 52: gateway.v1.GatewayService.AddUser:output_type -> sharing.AddUserResponse
-	52, // 53: gateway.v1.GatewayService.ListGroups:output_type -> sharing.ListGroupsResponse
-	53, // 54: gateway.v1.GatewayService.RemoveMember:output_type -> sharing.RemoveMemberResponse
-	54, // 55: gateway.v1.GatewayService.ListSharedWithMe:output_type -> storage.v1.ListSharedWithMeResponse
-	55, // 56: gateway.v1.GatewayService.ShareFile:output_type -> storage.v1.ShareFileResponse
-	56, // 57: gateway.v1.GatewayService.ShareFolder:output_type -> storage.v1.ShareFolderResponse
-	1,  // 58: gateway.v1.GatewayService.ComposedFileMetadata:output_type -> gateway.v1.ComposedFileMetadataResponse
-	57, // 59: gateway.v1.GatewayService.RevokeAccess:output_type -> sharing.RevokeAccessResponse
-	31, // [31:60] is the sub-list for method output_type
-	2,  // [2:31] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	3,  // 2: gateway.v1.AccessorNames.targets:type_name -> gateway.v1.Target
+	5,  // 3: gateway.v1.GatewayService.RegisterUser:input_type -> user_service.v1.RegisterUserRequest
+	6,  // 4: gateway.v1.GatewayService.LoginUser:input_type -> user_service.v1.LoginUserRequest
+	7,  // 5: gateway.v1.GatewayService.VerifyAccount:input_type -> user_service.v1.VerifyAccountRequest
+	8,  // 6: gateway.v1.GatewayService.RequestMagicLink:input_type -> user_service.v1.RequestMagicLinkRequest
+	9,  // 7: gateway.v1.GatewayService.VerifyMagicLink:input_type -> user_service.v1.VerifyMagicLinkRequest
+	10, // 8: gateway.v1.GatewayService.ChangePassword:input_type -> user_service.v1.ChangePasswordRequest
+	11, // 9: gateway.v1.GatewayService.Verify2FA:input_type -> user_service.v1.Verify2FARequest
+	12, // 10: gateway.v1.GatewayService.CreateFolder:input_type -> storage.v1.CreateFolderRequest
+	13, // 11: gateway.v1.GatewayService.ListFiles:input_type -> storage.v1.ListFilesRequest
+	14, // 12: gateway.v1.GatewayService.RenameFolder:input_type -> storage.v1.RenameFolderRequest
+	15, // 13: gateway.v1.GatewayService.RenameFile:input_type -> storage.v1.RenameFileRequest
+	16, // 14: gateway.v1.GatewayService.ListNotifications:input_type -> notification.v1.ListNotificationsRequest
+	17, // 15: gateway.v1.GatewayService.ListExpansionReq:input_type -> user_service.v1.ListExpansionReqRequest
+	18, // 16: gateway.v1.GatewayService.CreateExpansionReq:input_type -> user_service.v1.CreateExpansionReqRequest
+	19, // 17: gateway.v1.GatewayService.HandleExpansionReq:input_type -> user_service.v1.HandleExpansionReqRequest
+	20, // 18: gateway.v1.GatewayService.ListUsers:input_type -> user_service.v1.ListUsersRequest
+	21, // 19: gateway.v1.GatewayService.RequestResetPassword:input_type -> user_service.v1.RequestResetPasswordRequest
+	22, // 20: gateway.v1.GatewayService.VerifyResetPassword:input_type -> user_service.v1.VerifyResetPasswordRequest
+	23, // 21: gateway.v1.GatewayService.GetFileMetadata:input_type -> storage.v1.GetFileMetadataRequest
+	24, // 22: gateway.v1.GatewayService.Search:input_type -> storage.v1.SearchRequest
+	25, // 23: gateway.v1.GatewayService.CreateGroup:input_type -> sharing.CreateGroupRequest
+	26, // 24: gateway.v1.GatewayService.AddUser:input_type -> sharing.AddUserRequest
+	27, // 25: gateway.v1.GatewayService.ListGroups:input_type -> sharing.ListGroupsRequest
+	28, // 26: gateway.v1.GatewayService.RemoveMember:input_type -> sharing.RemoveMemberRequest
+	29, // 27: gateway.v1.GatewayService.ListSharedWithMe:input_type -> storage.v1.ListSharedWithMeRequest
+	30, // 28: gateway.v1.GatewayService.ShareFile:input_type -> storage.v1.ShareFileRequest
+	31, // 29: gateway.v1.GatewayService.ShareFolder:input_type -> storage.v1.ShareFolderRequest
+	0,  // 30: gateway.v1.GatewayService.ComposedFileMetadata:input_type -> gateway.v1.ComposedFileMetadataRequest
+	32, // 31: gateway.v1.GatewayService.RevokeAccess:input_type -> sharing.RevokeAccessRequest
+	33, // 32: gateway.v1.GatewayService.RegisterUser:output_type -> user_service.v1.RegisterUserResponse
+	34, // 33: gateway.v1.GatewayService.LoginUser:output_type -> user_service.v1.LoginUserResponse
+	35, // 34: gateway.v1.GatewayService.VerifyAccount:output_type -> user_service.v1.VerifyAccountResponse
+	36, // 35: gateway.v1.GatewayService.RequestMagicLink:output_type -> user_service.v1.RequestMagicLinkResponse
+	34, // 36: gateway.v1.GatewayService.VerifyMagicLink:output_type -> user_service.v1.LoginUserResponse
+	37, // 37: gateway.v1.GatewayService.ChangePassword:output_type -> user_service.v1.ChangePasswordResponse
+	38, // 38: gateway.v1.GatewayService.Verify2FA:output_type -> user_service.v1.Verify2FAResponse
+	39, // 39: gateway.v1.GatewayService.CreateFolder:output_type -> storage.v1.CreateFolderResponse
+	40, // 40: gateway.v1.GatewayService.ListFiles:output_type -> storage.v1.ListFilesResponse
+	41, // 41: gateway.v1.GatewayService.RenameFolder:output_type -> storage.v1.RenameFolderResponse
+	42, // 42: gateway.v1.GatewayService.RenameFile:output_type -> storage.v1.RenameFileResponse
+	43, // 43: gateway.v1.GatewayService.ListNotifications:output_type -> notification.v1.ListNotificationsResponse
+	44, // 44: gateway.v1.GatewayService.ListExpansionReq:output_type -> user_service.v1.ListExpansionReqResponse
+	45, // 45: gateway.v1.GatewayService.CreateExpansionReq:output_type -> user_service.v1.CreateExpansionReqResponse
+	46, // 46: gateway.v1.GatewayService.HandleExpansionReq:output_type -> user_service.v1.HandleExpansionReqResponse
+	47, // 47: gateway.v1.GatewayService.ListUsers:output_type -> user_service.v1.ListUsersResponse
+	48, // 48: gateway.v1.GatewayService.RequestResetPassword:output_type -> user_service.v1.RequestResetPasswordResponse
+	49, // 49: gateway.v1.GatewayService.VerifyResetPassword:output_type -> user_service.v1.VerifyResetPasswordResponse
+	4,  // 50: gateway.v1.GatewayService.GetFileMetadata:output_type -> storage.v1.FileMetaData
+	50, // 51: gateway.v1.GatewayService.Search:output_type -> storage.v1.SearchResponse
+	51, // 52: gateway.v1.GatewayService.CreateGroup:output_type -> sharing.CreateGroupResponse
+	52, // 53: gateway.v1.GatewayService.AddUser:output_type -> sharing.AddUserResponse
+	53, // 54: gateway.v1.GatewayService.ListGroups:output_type -> sharing.ListGroupsResponse
+	54, // 55: gateway.v1.GatewayService.RemoveMember:output_type -> sharing.RemoveMemberResponse
+	55, // 56: gateway.v1.GatewayService.ListSharedWithMe:output_type -> storage.v1.ListSharedWithMeResponse
+	56, // 57: gateway.v1.GatewayService.ShareFile:output_type -> storage.v1.ShareFileResponse
+	57, // 58: gateway.v1.GatewayService.ShareFolder:output_type -> storage.v1.ShareFolderResponse
+	1,  // 59: gateway.v1.GatewayService.ComposedFileMetadata:output_type -> gateway.v1.ComposedFileMetadataResponse
+	58, // 60: gateway.v1.GatewayService.RevokeAccess:output_type -> sharing.RevokeAccessResponse
+	32, // [32:61] is the sub-list for method output_type
+	3,  // [3:32] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_gateway_proto_init() }
@@ -377,7 +452,7 @@ func file_gateway_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_gateway_proto_rawDesc), len(file_gateway_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

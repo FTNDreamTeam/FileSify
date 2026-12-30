@@ -76,7 +76,7 @@
         tbody.textContent = '';
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 4;
+        td.colSpan = 5;
         td.className = className || 'text-soft p-3';
         td.textContent = message;
         tr.appendChild(td);
@@ -174,11 +174,26 @@
             .map(value => String(value || '').trim()).filter(Boolean);
         const groupNames = (Array.isArray(accessors.groupNames) ? accessors.groupNames : [])
             .map(value => String(value || '').trim()).filter(Boolean);
+        const rawTargets = Array.isArray(accessors.targets) ? accessors.targets : [];
+        const targets = rawTargets.map(target => {
+            const value = target && typeof target === 'object' ? target : {};
+            const id = String(value.id || value.targetId || '').trim();
+            const name = String(value.name || value.targetName || value.label || '').trim();
+            return {
+                id,
+                name: name || 'Unknown recipient',
+                kind: String(value.kind || '').trim().toLowerCase()
+            };
+        }).filter(target => target.id && target.id !== currentUserId);
 
         // The composed response contains the owner plus direct user
         // accessors. More than one user, or any group, means it is shared.
-        const hasAdditionalUserAccess = userNames.length > 1;
-        if (!hasAdditionalUserAccess && groupNames.length === 0) return null;
+        // Targets with IDs also let the UI offer recipient-specific revocation.
+        const hasAdditionalUserAccess = userNames.length > 1 ||
+            targets.some(target => target.kind === 'user');
+        const hasGroupAccess = groupNames.length > 0 ||
+            targets.some(target => target.kind === 'group');
+        if (!hasAdditionalUserAccess && !hasGroupAccess && targets.length === 0) return null;
 
         return {
             id: item.id || metadata.id || '',
@@ -188,7 +203,8 @@
             size: item.size !== undefined ? item.size : metadata.size,
             hasAdditionalUserAccess,
             userNames: userNames.filter(name => !currentUserLabels.has(normalizeName(name))),
-            groupNames
+            groupNames,
+            targets
         };
     }
 
@@ -258,6 +274,55 @@
         return td;
     }
 
+    function makeRevokeCell(item) {
+        const td = document.createElement('td');
+        td.className = 'file-actions';
+
+        const template = document.getElementById('revokeAccessButtonTemplate');
+        const templateButton = template && template.content.firstElementChild;
+        const targets = (Array.isArray(item.targets) ? item.targets : [])
+            .filter(target => target && target.id);
+
+        if (!templateButton || !item.id || targets.length === 0) {
+            td.textContent = '—';
+            td.title = 'Recipient IDs are required for revocation';
+            return td;
+        }
+
+        for (const target of targets) {
+            const targetName = target.name || 'recipient';
+            const button = templateButton.cloneNode(true);
+            const label = `Revoke ${targetName}`;
+
+            button.dataset.resourceId = item.id;
+            button.dataset.targetId = target.id;
+            button.dataset.targetLabel = targetName;
+            button.setAttribute('aria-label', label);
+            button.title = label;
+
+            // Keep the template's icon, but use a text node for the recipient
+            // name so API data is never injected as HTML.
+            const icon = button.querySelector('i');
+            button.textContent = '';
+            if (icon) button.appendChild(icon);
+            button.appendChild(document.createTextNode(` ${label}`));
+
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    await revokeAccess(item.id, target.id, targetName);
+                } catch (err) {
+                    showAlert(err.message || 'Failed to revoke access.', 'danger');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+            td.appendChild(button);
+        }
+
+        return td;
+    }
+
     function renderSharedItems(items) {
         tbody.textContent = '';
         if (!items.length) {
@@ -279,6 +344,7 @@
             const pathCell = makeTextCell(item.path || '—', 'd-none d-lg-table-cell text-soft');
             pathCell.style.wordBreak = 'break-all';
             tr.appendChild(pathCell);
+            tr.appendChild(makeRevokeCell(item));
             tbody.appendChild(tr);
         }
     }
@@ -332,4 +398,33 @@
     if (refreshBtn) refreshBtn.addEventListener('click', loadSharedByMe);
     window.addEventListener('files-changed', loadSharedByMe);
     loadSharedByMe();
+
+    async function revokeAccess(resourceId, targetId, targetLabel = 'this recipient') {
+        if (!resourceId || !targetId) {
+            throw new Error('Both resource ID and target ID are required.');
+        }
+
+        const confirmed = window.confirm(
+            `Revoke access for ${targetLabel || 'this recipient'}?`
+        );
+        if (!confirmed) return false;
+
+        const currentToken = localStorage.getItem('token');
+        if (!currentToken) {
+            redirectToLogin();
+            return false;
+        }
+
+        const data = await request(
+            `/api/storage/share/${encodeURIComponent(resourceId)}/${encodeURIComponent(targetId)}`,
+            {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${currentToken}` }
+            }
+        );
+
+        // The page listens for this event and reloads the shared resources.
+        window.dispatchEvent(new CustomEvent('files-changed'));
+        return data;
+    }
 })();

@@ -135,15 +135,31 @@
                     <th class="d-none d-md-table-cell">Type</th>
                     <th>Shared with</th>
                     <th class="d-none d-lg-table-cell">Path</th>
+                    <th>Actions</th>
                 </tr>
                 </thead>
                 <tbody id="sharedByMeTableBody">
-                <tr><td colspan="4" class="text-soft p-3">Loading shared resources…</td></tr>
+                <tr><td colspan="5" class="text-soft p-3">Loading shared resources…</td></tr>
                 </tbody>
             </table>
         </div>
     </main>
 </div>
+
+<!-- Clone this button into a row's actions cell and populate its data attributes. -->
+<template id="revokeAccessButtonTemplate">
+    <button
+        type="button"
+        class="btn btn-sm btn-outline-danger rounded-pill revoke-access-button"
+        data-resource-id=""
+        data-target-id=""
+        data-target-label=""
+        aria-label="Revoke access"
+        title="Revoke access">
+        <i class="bi bi-person-x me-1"></i>
+        Revoke access
+    </button>
+</template>
 
 <dialog class="dialog" id="logoutDialog" aria-labelledby="logoutDialogTitle">
     <div class="dialog-header">

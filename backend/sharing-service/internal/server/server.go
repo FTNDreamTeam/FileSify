@@ -107,13 +107,18 @@ func (s *SharingServer) AddUser(ctx context.Context, req *pb.AddUserRequest) (*p
 	if err != nil || !lookup.GetFound() || lookup.GetId() == "" {
 		return nil, status.Error(codes.NotFound, "Couldn't find user with that email")
 	}
-	memberId := lookup.GetId()
+	user := &db.User{
+		ID:        lookup.GetId(),
+		FirstName: lookup.GetFirstName(),
+		LastName:  lookup.GetLastName(),
+		Email:     lookup.GetEmail(),
+	}
 
-	if memberId == callerId {
+	if user.ID == callerId {
 		return nil, status.Error(codes.InvalidArgument, "Owner is already part of group")
 	}
 
-	return s.database.AddUser(ctx, callerId, groupId, memberId)
+	return s.database.AddUser(ctx, user, callerId, groupId)
 }
 
 func (s *SharingServer) ListGroups(ctx context.Context, req *pb.ListGroupsRequest) (*pb.ListGroupsResponse, error) {

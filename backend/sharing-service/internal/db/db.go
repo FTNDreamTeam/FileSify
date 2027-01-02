@@ -30,6 +30,26 @@ func New(neo4jDriver neo4j.DriverWithContext) *DB {
 	return &DB{neo4j: neo4jDriver}
 }
 
+func (d *DB) createUser(ctx context.Context, user *User) error {
+	query := `MERGE (u:User {id: $userID})
+	ON CREATE SET u.first_name = $firstName, u.last_name = $lastName, u.email = $email
+	`
+
+	params := map[string]any{
+		"userID":    user.ID,
+		"firstName": user.FirstName,
+		"lastName":  user.LastName,
+		"email":     user.Email,
+	}
+
+	_, err := neo4j.ExecuteQuery(ctx, d.neo4j, query, params, neo4j.EagerResultTransformer, neo4j.ExecuteQueryWithDatabase("neo4j"))
+	if err != nil {
+		return fmt.Errorf("Failed to create user: %v", err)
+	}
+
+	return nil
+}
+
 func (d *DB) ShareResource(ctx context.Context, targetKind, targetID, resourceID, resourceName, ownerID string) (*pb.ShareResourceResponse, error) {
 	// Share with a group: (Group)-[:CAN_ACCESS]->(File)
 	query := `

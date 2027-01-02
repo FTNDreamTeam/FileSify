@@ -19,8 +19,35 @@ type DB struct {
 	neo4j neo4j.DriverWithContext
 }
 
+type User struct {
+	ID        string
+	FirstName string
+	LastName  string
+	Email     string
+}
+
 func New(neo4jDriver neo4j.DriverWithContext) *DB {
 	return &DB{neo4j: neo4jDriver}
+}
+
+func (d *DB) createUser(ctx context.Context, user *User) error {
+	query := `MERGE (u:User {id: $userID})
+	ON CREATE SET u.first_name = $firstName, u.last_name = $lastName, u.email = $email
+	`
+
+	params := map[string]any{
+		"userID":    user.ID,
+		"firstName": user.FirstName,
+		"lastName":  user.LastName,
+		"email":     user.Email,
+	}
+
+	_, err := neo4j.ExecuteQuery(ctx, d.neo4j, query, params, neo4j.EagerResultTransformer, neo4j.ExecuteQueryWithDatabase("neo4j"))
+	if err != nil {
+		return fmt.Errorf("Failed to create user: %v", err)
+	}
+
+	return nil
 }
 
 func (d *DB) ShareResource(ctx context.Context, targetKind, targetID, resourceID, resourceName, ownerID string) (*pb.ShareResourceResponse, error) {
@@ -380,9 +407,10 @@ func (d *DB) CreateGroup(ctx context.Context, ownerID, name string) (*pb.CreateG
 	}, nil
 }
 
-func (d *DB) AddUser(ctx context.Context, callerID, groupID, memberID string) (*pb.AddUserResponse, error) {
+func (d *DB) AddUser(ctx context.Context, user *User, callerID, groupID string) (*pb.AddUserResponse, error) {
 	addMemberQuery := `MATCH (owner:User {id: $callerID})-[:OWNS]->(g:Group {id: $groupID}) 
   MERGE (m:User {id: $memberID})
+  ON CREATE SET m.first_name = $memberFirstName, m.last_name = $memberLastName, m.email = $memberEmail
   MERGE (m)-[r:MEMBER_OF]->(g)
   ON CREATE SET r.added_at = $now, r.added_by = $callerID
   RETURN r.added_at AS addedAt`
@@ -393,7 +421,9 @@ func (d *DB) AddUser(ctx context.Context, callerID, groupID, memberID string) (*
 	_, txErr := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
 		result, err := tx.Run(ctx, addMemberQuery, map[string]any{
 			"callerID": callerID, "groupID": groupID,
-			"memberID": memberID, "now": time.Now().Unix(),
+			"memberID": user.ID, "now": time.Now().Unix(),
+			"memberFirstName": user.FirstName, "memberLastName": user.LastName,
+			"memberEmail": user.Email,
 		})
 		if err != nil {
 			return nil, err

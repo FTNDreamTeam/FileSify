@@ -16,6 +16,7 @@ service SharingService {
   rpc ListUserGroups(ListUserGroupsRequest) returns (ListUserGroupsResponse);
   rpc ListResourceAccessors(ListResourceAccessorsRequest) returns (ListResourceAccessorsResponse);
   rpc ListResourceAccessorNames(ListResourceAccessorsRequest) returns (ListResourceAccessorNamesResponse);
+  rpc RevokeAccess(RevokeAccessRequest) returns (RevokeAccessResponse);
 }
 
 message GroupMember {
@@ -139,3 +140,10 @@ message ListResourceAccessorNamesResponse {
   repeated string user_ids = 1;
   repeated string group_names = 2;
 }
+
+message RevokeAccessRequest {
+  string file_id = 1;
+  string target_id = 2;
+}
+
+message RevokeAccessResponse {}

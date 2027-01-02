@@ -51,6 +51,7 @@ const (
 	GatewayService_ShareFile_FullMethodName            = "/gateway.v1.GatewayService/ShareFile"
 	GatewayService_ShareFolder_FullMethodName          = "/gateway.v1.GatewayService/ShareFolder"
 	GatewayService_ComposedFileMetadata_FullMethodName = "/gateway.v1.GatewayService/ComposedFileMetadata"
+	GatewayService_RevokeAccess_FullMethodName         = "/gateway.v1.GatewayService/RevokeAccess"
 )
 
 // GatewayServiceClient is the client API for GatewayService service.
@@ -85,6 +86,7 @@ type GatewayServiceClient interface {
 	ShareFile(ctx context.Context, in *data_storage_service_gen.ShareFileRequest, opts ...grpc.CallOption) (*data_storage_service_gen.ShareFileResponse, error)
 	ShareFolder(ctx context.Context, in *data_storage_service_gen.ShareFolderRequest, opts ...grpc.CallOption) (*data_storage_service_gen.ShareFolderResponse, error)
 	ComposedFileMetadata(ctx context.Context, in *ComposedFileMetadataRequest, opts ...grpc.CallOption) (*ComposedFileMetadataResponse, error)
+	RevokeAccess(ctx context.Context, in *sharing_service_gen.RevokeAccessRequest, opts ...grpc.CallOption) (*sharing_service_gen.RevokeAccessResponse, error)
 }
 
 type gatewayServiceClient struct {
@@ -375,6 +377,16 @@ func (c *gatewayServiceClient) ComposedFileMetadata(ctx context.Context, in *Com
 	return out, nil
 }
 
+func (c *gatewayServiceClient) RevokeAccess(ctx context.Context, in *sharing_service_gen.RevokeAccessRequest, opts ...grpc.CallOption) (*sharing_service_gen.RevokeAccessResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(sharing_service_gen.RevokeAccessResponse)
+	err := c.cc.Invoke(ctx, GatewayService_RevokeAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // GatewayServiceServer is the server API for GatewayService service.
 // All implementations must embed UnimplementedGatewayServiceServer
 // for forward compatibility.
@@ -407,6 +419,7 @@ type GatewayServiceServer interface {
 	ShareFile(context.Context, *data_storage_service_gen.ShareFileRequest) (*data_storage_service_gen.ShareFileResponse, error)
 	ShareFolder(context.Context, *data_storage_service_gen.ShareFolderRequest) (*data_storage_service_gen.ShareFolderResponse, error)
 	ComposedFileMetadata(context.Context, *ComposedFileMetadataRequest) (*ComposedFileMetadataResponse, error)
+	RevokeAccess(context.Context, *sharing_service_gen.RevokeAccessRequest) (*sharing_service_gen.RevokeAccessResponse, error)
 	mustEmbedUnimplementedGatewayServiceServer()
 }
 
@@ -500,6 +513,9 @@ func (UnimplementedGatewayServiceServer) ShareFolder(context.Context, *data_stor
 }
 func (UnimplementedGatewayServiceServer) ComposedFileMetadata(context.Context, *ComposedFileMetadataRequest) (*ComposedFileMetadataResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ComposedFileMetadata not implemented")
+}
+func (UnimplementedGatewayServiceServer) RevokeAccess(context.Context, *sharing_service_gen.RevokeAccessRequest) (*sharing_service_gen.RevokeAccessResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeAccess not implemented")
 }
 func (UnimplementedGatewayServiceServer) mustEmbedUnimplementedGatewayServiceServer() {}
 func (UnimplementedGatewayServiceServer) testEmbeddedByValue()                        {}
@@ -1026,6 +1042,24 @@ func _GatewayService_ComposedFileMetadata_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _GatewayService_RevokeAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(sharing_service_gen.RevokeAccessRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GatewayServiceServer).RevokeAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GatewayService_RevokeAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GatewayServiceServer).RevokeAccess(ctx, req.(*sharing_service_gen.RevokeAccessRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // GatewayService_ServiceDesc is the grpc.ServiceDesc for GatewayService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1144,6 +1178,10 @@ var GatewayService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ComposedFileMetadata",
 			Handler:    _GatewayService_ComposedFileMetadata_Handler,
+		},
+		{
+			MethodName: "RevokeAccess",
+			Handler:    _GatewayService_RevokeAccess_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

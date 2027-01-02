@@ -1317,6 +1317,94 @@ func (x *ListResourceAccessorNamesResponse) GetGroupNames() []string {
 	return nil
 }
 
+type RevokeAccessRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FileId        string                 `protobuf:"bytes,1,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	TargetId      string                 `protobuf:"bytes,2,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccessRequest) Reset() {
+	*x = RevokeAccessRequest{}
+	mi := &file_sharing_service_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccessRequest) ProtoMessage() {}
+
+func (x *RevokeAccessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sharing_service_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccessRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAccessRequest) Descriptor() ([]byte, []int) {
+	return file_sharing_service_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *RevokeAccessRequest) GetFileId() string {
+	if x != nil {
+		return x.FileId
+	}
+	return ""
+}
+
+func (x *RevokeAccessRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+type RevokeAccessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccessResponse) Reset() {
+	*x = RevokeAccessResponse{}
+	mi := &file_sharing_service_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccessResponse) ProtoMessage() {}
+
+func (x *RevokeAccessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sharing_service_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccessResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAccessResponse) Descriptor() ([]byte, []int) {
+	return file_sharing_service_proto_rawDescGZIP(), []int{27}
+}
+
 var File_sharing_service_proto protoreflect.FileDescriptor
 
 const file_sharing_service_proto_rawDesc = "" +
@@ -1397,7 +1485,11 @@ const file_sharing_service_proto_rawDesc = "" +
 	"!ListResourceAccessorNamesResponse\x12\x19\n" +
 	"\buser_ids\x18\x01 \x03(\tR\auserIds\x12\x1f\n" +
 	"\vgroup_names\x18\x02 \x03(\tR\n" +
-	"groupNames2\xb8\a\n" +
+	"groupNames\"K\n" +
+	"\x13RevokeAccessRequest\x12\x17\n" +
+	"\afile_id\x18\x01 \x01(\tR\x06fileId\x12\x1b\n" +
+	"\ttarget_id\x18\x02 \x01(\tR\btargetId\"\x16\n" +
+	"\x14RevokeAccessResponse2\x85\b\n" +
 	"\x0eSharingService\x12H\n" +
 	"\vCreateGroup\x12\x1b.sharing.CreateGroupRequest\x1a\x1c.sharing.CreateGroupResponse\x12<\n" +
 	"\aAddUser\x12\x17.sharing.AddUserRequest\x1a\x18.sharing.AddUserResponse\x12E\n" +
@@ -1410,7 +1502,8 @@ const file_sharing_service_proto_rawDesc = "" +
 	"\x10ListGroupMembers\x12 .sharing.ListGroupMembersRequest\x1a!.sharing.ListGroupMembersResponse\x12Q\n" +
 	"\x0eListUserGroups\x12\x1e.sharing.ListUserGroupsRequest\x1a\x1f.sharing.ListUserGroupsResponse\x12f\n" +
 	"\x15ListResourceAccessors\x12%.sharing.ListResourceAccessorsRequest\x1a&.sharing.ListResourceAccessorsResponse\x12n\n" +
-	"\x19ListResourceAccessorNames\x12%.sharing.ListResourceAccessorsRequest\x1a*.sharing.ListResourceAccessorNamesResponseB!Z\x1fgen/sharing-service-gen;sharingb\x06proto3"
+	"\x19ListResourceAccessorNames\x12%.sharing.ListResourceAccessorsRequest\x1a*.sharing.ListResourceAccessorNamesResponse\x12K\n" +
+	"\fRevokeAccess\x12\x1c.sharing.RevokeAccessRequest\x1a\x1d.sharing.RevokeAccessResponseB!Z\x1fgen/sharing-service-gen;sharingb\x06proto3"
 
 var (
 	file_sharing_service_proto_rawDescOnce sync.Once
@@ -1424,7 +1517,7 @@ func file_sharing_service_proto_rawDescGZIP() []byte {
 	return file_sharing_service_proto_rawDescData
 }
 
-var file_sharing_service_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_sharing_service_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_sharing_service_proto_goTypes = []any{
 	(*GroupMember)(nil),                       // 0: sharing.GroupMember
 	(*Group)(nil),                             // 1: sharing.Group
@@ -1452,6 +1545,8 @@ var file_sharing_service_proto_goTypes = []any{
 	(*ListResourceAccessorsRequest)(nil),      // 23: sharing.ListResourceAccessorsRequest
 	(*ListResourceAccessorsResponse)(nil),     // 24: sharing.ListResourceAccessorsResponse
 	(*ListResourceAccessorNamesResponse)(nil), // 25: sharing.ListResourceAccessorNamesResponse
+	(*RevokeAccessRequest)(nil),               // 26: sharing.RevokeAccessRequest
+	(*RevokeAccessResponse)(nil),              // 27: sharing.RevokeAccessResponse
 }
 var file_sharing_service_proto_depIdxs = []int32{
 	0,  // 0: sharing.Group.members:type_name -> sharing.GroupMember
@@ -1469,19 +1564,21 @@ var file_sharing_service_proto_depIdxs = []int32{
 	21, // 12: sharing.SharingService.ListUserGroups:input_type -> sharing.ListUserGroupsRequest
 	23, // 13: sharing.SharingService.ListResourceAccessors:input_type -> sharing.ListResourceAccessorsRequest
 	23, // 14: sharing.SharingService.ListResourceAccessorNames:input_type -> sharing.ListResourceAccessorsRequest
-	3,  // 15: sharing.SharingService.CreateGroup:output_type -> sharing.CreateGroupResponse
-	5,  // 16: sharing.SharingService.AddUser:output_type -> sharing.AddUserResponse
-	9,  // 17: sharing.SharingService.ListGroups:output_type -> sharing.ListGroupsResponse
-	11, // 18: sharing.SharingService.RemoveMember:output_type -> sharing.RemoveMemberResponse
-	13, // 19: sharing.SharingService.ShareResource:output_type -> sharing.ShareResourceResponse
-	16, // 20: sharing.SharingService.ListAccessibleResources:output_type -> sharing.ListAccessibleResourcesResponse
-	18, // 21: sharing.SharingService.CheckAccess:output_type -> sharing.CheckAccessResponse
-	20, // 22: sharing.SharingService.ListGroupMembers:output_type -> sharing.ListGroupMembersResponse
-	22, // 23: sharing.SharingService.ListUserGroups:output_type -> sharing.ListUserGroupsResponse
-	24, // 24: sharing.SharingService.ListResourceAccessors:output_type -> sharing.ListResourceAccessorsResponse
-	25, // 25: sharing.SharingService.ListResourceAccessorNames:output_type -> sharing.ListResourceAccessorNamesResponse
-	15, // [15:26] is the sub-list for method output_type
-	4,  // [4:15] is the sub-list for method input_type
+	26, // 15: sharing.SharingService.RevokeAccess:input_type -> sharing.RevokeAccessRequest
+	3,  // 16: sharing.SharingService.CreateGroup:output_type -> sharing.CreateGroupResponse
+	5,  // 17: sharing.SharingService.AddUser:output_type -> sharing.AddUserResponse
+	9,  // 18: sharing.SharingService.ListGroups:output_type -> sharing.ListGroupsResponse
+	11, // 19: sharing.SharingService.RemoveMember:output_type -> sharing.RemoveMemberResponse
+	13, // 20: sharing.SharingService.ShareResource:output_type -> sharing.ShareResourceResponse
+	16, // 21: sharing.SharingService.ListAccessibleResources:output_type -> sharing.ListAccessibleResourcesResponse
+	18, // 22: sharing.SharingService.CheckAccess:output_type -> sharing.CheckAccessResponse
+	20, // 23: sharing.SharingService.ListGroupMembers:output_type -> sharing.ListGroupMembersResponse
+	22, // 24: sharing.SharingService.ListUserGroups:output_type -> sharing.ListUserGroupsResponse
+	24, // 25: sharing.SharingService.ListResourceAccessors:output_type -> sharing.ListResourceAccessorsResponse
+	25, // 26: sharing.SharingService.ListResourceAccessorNames:output_type -> sharing.ListResourceAccessorNamesResponse
+	27, // 27: sharing.SharingService.RevokeAccess:output_type -> sharing.RevokeAccessResponse
+	16, // [16:28] is the sub-list for method output_type
+	4,  // [4:16] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1498,7 +1595,7 @@ func file_sharing_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sharing_service_proto_rawDesc), len(file_sharing_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

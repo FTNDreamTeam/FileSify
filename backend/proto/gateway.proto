@@ -179,6 +179,10 @@ service GatewayService {
       body: "*"
     };
   }
+
+  rpc RevokeAccess(sharing.RevokeAccessRequest) returns (sharing.RevokeAccessResponse) {
+    option (google.api.http) = {delete: "/api/storage/share/{file_id}/{target_id}"};
+  }
 }
 
 message ComposedFileMetadataRequest {
@@ -193,4 +197,11 @@ message ComposedFileMetadataResponse {
 message AccessorNames {
   repeated string user_names = 1;
   repeated string group_names = 2;
+  repeated Target targets = 3;
+}
+
+message Target {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
 }
